@@ -30,7 +30,7 @@ jobs:
       - name: Install Dependensi Sistem
         run: |
           sudo apt-get update
-          sudo apt-get install -y pkg-config libssl-dev libelf-dev zlib1g-dev perl make
+          sudo apt-get install -y pkg-config libssl-dev libelf-dev zlib1g-dev perl make protobuf-compiler
 
       - name: Install Rust Toolchain
         uses: dtolnay/rust-toolchain@stable
