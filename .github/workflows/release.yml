@@ -18,11 +18,9 @@ jobs:
         include:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
-            zig_target: x86_64-unknown-linux-gnu.2.17
             archive_name: obscat-x86_64-linux-gnu.tar.gz
           - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
-            zig_target: aarch64-unknown-linux-gnu.2.17
             archive_name: obscat-aarch64-linux-gnu.tar.gz
 
     steps:
@@ -33,7 +31,6 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y pkg-config libssl-dev libelf-dev zlib1g-dev perl make
-          pip install --break-system-packages ziglang cargo-zigbuild
 
       - name: Install Rust Toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -41,7 +38,7 @@ jobs:
           targets: ${{ matrix.target }}
 
       - name: Build Release
-        run: cargo zigbuild --release --target ${{ matrix.zig_target }}
+        run: cargo build --release --target ${{ matrix.target }}
 
       - name: Kemas ke tar.gz
         shell: bash
