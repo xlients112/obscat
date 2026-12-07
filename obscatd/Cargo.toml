@@ -7,6 +7,7 @@ build = "build.rs"
 [dependencies]
 clap = "4.6.9"
 flate2 = "1.1.11"
+libbpf-sys = { version = "1.7", features = ["vendored", "static"] }
 libc = "0.2.191"
 libcontainer = "0.8.0"
 liboci-cli = "0.8.0"

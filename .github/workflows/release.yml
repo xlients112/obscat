@@ -40,13 +40,16 @@ jobs:
         if: contains(matrix.target, 'linux-gnu')
         run: |
           sudo apt-get update
-          sudo apt-get install -y pkg-config libssl-dev
+          sudo apt-get install -y pkg-config libssl-dev libelf-dev zlib1g-dev \
+            autoconf automake autopoint flex bison gawk perl make
 
       - name: Install Dependensi Linux MUSL
         if: contains(matrix.target, 'linux-musl')
         run: |
           sudo apt-get update
-          sudo apt-get install -y musl-tools musl-dev pkg-config perl make
+          sudo apt-get install -y pkg-config perl make \
+            autoconf automake autopoint flex bison gawk
+          pip install --break-system-packages ziglang cargo-zigbuild
           echo "OPENSSL_STATIC=1" >> $GITHUB_ENV
           echo "OPENSSL_VENDORED=1" >> $GITHUB_ENV
 
@@ -56,21 +59,33 @@ jobs:
           targets: ${{ matrix.target }}
 
       - name: Build Release
-        run: cargo build --release --target ${{ matrix.target }}
+        run: |
+          if [[ "${{ matrix.target }}" == *"linux-musl"* ]]; then
+            cargo zigbuild --release --target ${{ matrix.target }}
+          else
+            cargo build --release --target ${{ matrix.target }}
+          fi
 
       - name: Kemas ke tar.gz
         shell: bash
         run: |
           mkdir -p dist
           RELEASE_DIR="target/${{ matrix.target }}/release"
-          if [ -f "$RELEASE_DIR/obscat" ]; then
-            BIN_NAME="obscat"
-          else
+          BINS=()
+          for bin in obscat obscatd; do
+            if [ -f "$RELEASE_DIR/$bin" ]; then
+              strip "$RELEASE_DIR/$bin" 2>/dev/null || true
+              BINS+=("$bin")
+            fi
+          done
+
+          if [ ${#BINS[@]} -eq 0 ]; then
             BIN_NAME=$(cd "$RELEASE_DIR" && find . -maxdepth 1 -type f -executable ! -name "*.*" -printf "%f\n" | head -n 1)
+            strip "$RELEASE_DIR/$BIN_NAME" 2>/dev/null || true
+            BINS+=("$BIN_NAME")
           fi
-          
-          strip "$RELEASE_DIR/$BIN_NAME" 2>/dev/null || true
-          tar -czf "dist/${{ matrix.archive_name }}" -C "$RELEASE_DIR" "$BIN_NAME"
+
+          tar -czf "dist/${{ matrix.archive_name }}" -C "$RELEASE_DIR" "${BINS[@]}"
 
       - name: Upload ke GitHub Releases
         uses: softprops/action-gh-release@v2
