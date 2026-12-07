@@ -16,42 +16,24 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # Linux GNU
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
+            zig_target: x86_64-unknown-linux-gnu.2.17
             archive_name: obscat-x86_64-linux-gnu.tar.gz
           - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
+            zig_target: aarch64-unknown-linux-gnu.2.17
             archive_name: obscat-aarch64-linux-gnu.tar.gz
-
-          # Linux MUSL (Static Binary)
-          - os: ubuntu-latest
-            target: x86_64-unknown-linux-musl
-            archive_name: obscat-x86_64-linux-musl.tar.gz
-          - os: ubuntu-24.04-arm
-            target: aarch64-unknown-linux-musl
-            archive_name: obscat-aarch64-linux-musl.tar.gz
 
     steps:
       - name: Checkout Kode
         uses: actions/checkout@v4
 
-      - name: Install Dependensi Linux GNU
-        if: contains(matrix.target, 'linux-gnu')
+      - name: Install Dependensi Sistem
         run: |
           sudo apt-get update
-          sudo apt-get install -y pkg-config libssl-dev libelf-dev zlib1g-dev \
-            autoconf automake autopoint flex bison gawk perl make
-
-      - name: Install Dependensi Linux MUSL
-        if: contains(matrix.target, 'linux-musl')
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y pkg-config perl make \
-            autoconf automake autopoint flex bison gawk
+          sudo apt-get install -y pkg-config libssl-dev libelf-dev zlib1g-dev perl make
           pip install --break-system-packages ziglang cargo-zigbuild
-          echo "OPENSSL_STATIC=1" >> $GITHUB_ENV
-          echo "OPENSSL_VENDORED=1" >> $GITHUB_ENV
 
       - name: Install Rust Toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -59,12 +41,7 @@ jobs:
           targets: ${{ matrix.target }}
 
       - name: Build Release
-        run: |
-          if [[ "${{ matrix.target }}" == *"linux-musl"* ]]; then
-            cargo zigbuild --release --target ${{ matrix.target }}
-          else
-            cargo build --release --target ${{ matrix.target }}
-          fi
+        run: cargo zigbuild --release --target ${{ matrix.zig_target }}
 
       - name: Kemas ke tar.gz
         shell: bash

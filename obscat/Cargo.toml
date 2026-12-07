@@ -15,7 +15,6 @@ serde_json = "1.0.151"
 tar = "0.4.46"
 flate2 = "1.1.10"
 tokio-stream = "0.1.19"
-libbpf-sys = { version = "1.7", features = ["vendored", "static"] }
 
 [build-dependencies]
 tonic-prost-build = "0.14.6"
