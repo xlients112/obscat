@@ -3,8 +3,7 @@ use std::path::Path;
 // use crate::grpcutils;
 use crate::obscat_proto::container_service_client::ContainerServiceClient;
 use crate::obscat_proto::{
-    CreateRequest, DeleteRequest, KillRequest, ListRequest, RestartRequest, RunRequest,
-    StateRequest, StreamLogsRequest,
+    BuildRequest, CreateRequest, DeleteRequest, KillRequest, ListRequest, RestartRequest, RunRequest, StateRequest, StreamLogsRequest,
 };
 use tonic::{Request, transport::Channel};
 
@@ -111,6 +110,35 @@ pub async fn daemon_state(
     });
 
     match client.state(request).await {
+        Ok(response) => {
+            let res = response.into_inner();
+            if !res.sucess {
+                println!("{}", res.message);
+            } else if !res.message.is_empty() && res.message != "OK" {
+                println!("{}", res.message);
+            }
+        }
+        Err(e) => {
+            eprintln!("GRPC Connection failes\nError: {}", e.message());
+        }
+    }
+    Ok(())
+}
+
+// daemon image build
+pub async fn daemon_image_build(
+    client: &mut ContainerServiceClient<Channel>,
+    container_id: &str,
+    image_name: String,
+    image_tag: String,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let request = Request::new(BuildRequest {
+        container_id: container_id.to_string(),
+        image_name: image_name,
+        image_tag: image_tag,
+    });
+
+    match client.build(request).await {
         Ok(response) => {
             let res = response.into_inner();
             if !res.sucess {

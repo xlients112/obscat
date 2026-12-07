@@ -172,6 +172,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 }
             }
 
+            ImageSubcommands::Build { id, name, tag } => {
+                let client = client.as_mut().unwrap();
+                if let Err(e) = internal::daemon_image_build(client, &id, name, tag).await {
+                    eprintln!("failed to run task command restart\nError: {}", e)
+                }
+            }
+
             ImageSubcommands::List {} => match image::image_list().await {
                 Ok(images) => {
                     if images.is_empty() {

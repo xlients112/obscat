@@ -13,6 +13,19 @@ service ContainerService {
   rpc Kill (KillRequest) returns (KillResponse) {}
   rpc Deploy (DeployRequest) returns (DeployResponse);
   rpc Undeploy (UndeployRequest) returns (UndeployResponse);
+  rpc Build (BuildRequest) returns (BuildResponse);
+}
+
+// Build
+message BuildRequest {
+  string container_id = 1;
+  string image_name   = 2;
+  string image_tag    = 3;
+}
+
+message BuildResponse {
+  bool   sucess  = 1;
+  string message = 2;
 }
 
 //log stream ddebug
@@ -78,7 +91,7 @@ message RestartRequest {
 }
 
 message RestartResponse {
-  bool sucess = 1;
+  bool   sucess  = 1;
   string message = 2;
 }
 

@@ -1,5 +1,5 @@
-use std::collections::HashSet;
 use std::io::BufReader;
+use std::{collections::HashSet};
 
 use flate2::bufread::GzDecoder;
 use serde::{Deserialize, Serialize};

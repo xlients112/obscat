@@ -1,0 +1,79 @@
+name: Release Multi-Platform
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Linux GNU
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            archive_name: obscat-x86_64-linux-gnu.tar.gz
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-gnu
+            archive_name: obscat-aarch64-linux-gnu.tar.gz
+
+          # Linux MUSL (Static Binary)
+          - os: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+            archive_name: obscat-x86_64-linux-musl.tar.gz
+          - os: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+            archive_name: obscat-aarch64-linux-musl.tar.gz
+
+    steps:
+      - name: Checkout Kode
+        uses: actions/checkout@v4
+
+      - name: Install Dependensi Linux GNU
+        if: contains(matrix.target, 'linux-gnu')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y pkg-config libssl-dev
+
+      - name: Install Dependensi Linux MUSL
+        if: contains(matrix.target, 'linux-musl')
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools musl-dev pkg-config perl make
+          echo "OPENSSL_STATIC=1" >> $GITHUB_ENV
+          echo "OPENSSL_VENDORED=1" >> $GITHUB_ENV
+
+      - name: Install Rust Toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Build Release
+        run: cargo build --release --target ${{ matrix.target }}
+
+      - name: Kemas ke tar.gz
+        shell: bash
+        run: |
+          mkdir -p dist
+          RELEASE_DIR="target/${{ matrix.target }}/release"
+          if [ -f "$RELEASE_DIR/obscat" ]; then
+            BIN_NAME="obscat"
+          else
+            BIN_NAME=$(cd "$RELEASE_DIR" && find . -maxdepth 1 -type f -executable ! -name "*.*" -printf "%f\n" | head -n 1)
+          fi
+          
+          strip "$RELEASE_DIR/$BIN_NAME" 2>/dev/null || true
+          tar -czf "dist/${{ matrix.archive_name }}" -C "$RELEASE_DIR" "$BIN_NAME"
+
+      - name: Upload ke GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/${{ matrix.archive_name }}
+          generate_release_notes: true

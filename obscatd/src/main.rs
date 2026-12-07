@@ -2,6 +2,7 @@ pub mod internal_proto {
     tonic::include_proto!("obscat");
 }
 
+pub mod build;
 pub mod container;
 pub mod deployment;
 pub mod grpcutils;
@@ -10,13 +11,11 @@ pub mod supervisor;
 pub mod utils;
 // pub mod mod;
 
+use crate::build::build::image_build;
 use crate::container::create::{container_create, container_delete};
 use crate::deployment::deployment::{deploy, undeploy};
 use crate::internal_proto::{
-    CreateRequest, CreateResponse, DeleteRequest, DeleteResponse, DeployRequest, DeployResponse,
-    KillRequest, KillResponse, ListRequest, ListResponse, RestartRequest, RestartResponse,
-    RunRequest, RunResponse, StateRequest, StateResponse, StreamLogsRequest, StreamLogsResponse,
-    UndeployRequest, UndeployResponse,
+    BuildRequest, BuildResponse, CreateRequest, CreateResponse, DeleteRequest, DeleteResponse, DeployRequest, DeployResponse, KillRequest, KillResponse, ListRequest, ListResponse, RestartRequest, RestartResponse, RunRequest, RunResponse, StateRequest, StateResponse, StreamLogsRequest, StreamLogsResponse, UndeployRequest, UndeployResponse,
 };
 use crate::runtime::container_internal::{ContainerCli, run_worker_container};
 use crate::runtime::db::update_container_state;
@@ -153,6 +152,30 @@ impl ContainerService for ObscatService {
         .unwrap_or_default();
 
         grpcutils::pack(DeleteResponse {
+            sucess: true,
+            message: "OK".to_string(),
+        })
+    }
+
+    // build
+    async fn build(
+        &self,
+        request: Request<BuildRequest>,
+    ) -> Result<Response<BuildResponse>, Status> {
+        let req = grpcutils::unpack(request);
+        let cid = req.container_id.clone();
+        let image_name = req.image_name.clone();
+        let image_tag = req.image_tag.clone();
+
+        tokio::spawn(async move {
+            if let Err(e) = image_build(&cid, image_name, image_tag).await {
+                eprintln!("Failed to run task image build\nError: {}", e);
+            }
+        })
+        .await
+        .unwrap_or_default();
+
+        grpcutils::pack(BuildResponse {
             sucess: true,
             message: "OK".to_string(),
         })

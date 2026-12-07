@@ -77,6 +77,11 @@ pub enum ImageSubcommands {
         image: String,
     },
     List {},
+    Build {
+        id: String,
+        name: String,
+        tag: String,
+    },
 
     Remove {
         image_spec: String,

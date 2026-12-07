@@ -1,11 +1,12 @@
 [package]
 name = "obscatd"
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 build = "build.rs"
 
 [dependencies]
 clap = "4.6.9"
+flate2 = "1.1.11"
 libc = "0.2.191"
 libcontainer = "0.8.0"
 liboci-cli = "0.8.0"
@@ -15,6 +16,8 @@ prost = "0.14.4"
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.151"
+sha2 = "0.11.2"
+tar = "0.4.46"
 tokio = { version = "1.0", features = ["fs", "macros", "process", "rt-multi-thread"] }
 tokio-stream = { version = "0.1.19", features = ["sync"] }
 toml = "1.2.1"
