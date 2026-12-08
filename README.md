@@ -24,6 +24,7 @@ Built with rust and integrated libcontainer backend, Deployment mode with zero-b
 * **Image manager** – Manage your own base images for use in multiple containers with docker-hub repository.
 * **Resource Efficient** – Minimal CPU and memory footprint compared to traditional container daemons.
 * **Zero build with deployment mode** –  Register your deployment folder to make more than 1 instance container in one command without build anything.
+
 ---
 
 ## Getting Started
@@ -39,10 +40,14 @@ You can install `Obscat container engine` instantly using our automated setup sc
 ```bash
 curl -fsSL https://raw.githubusercontent.com/xlients112/obscat/main/install.sh | sh
 ```
+
 ---
+
 ***BINARY***
 * obscat
 * obscatd
+
+---
 
 ## Usage Quickstart
 
@@ -62,11 +67,27 @@ obscat daemon-check
 obscat version
 ```
 
+---
+
 ### Pull an Image
 for now we have only docker-hub image repository to download/pull the images you want, usage:
 ```bash
 obscat image pull docker-hub node:24
 ```
+
+### Build your container into image
+This feature allows you to build images from containers you have created, for example:
+```bash
+obscat image build container_id name tag
+```
+place your image name in `name` and place your image tag in `tag`, result: `obscat:latest`
+
+Verify after build:
+```bash
+obscat image list
+```
+
+---
 
 ### Create your Container
 Before creating container, create manifest ``obscat.toml`` inside your folder project
@@ -124,30 +145,36 @@ obscat state container_id
 
 ### Deleting your container
 ```bash
+obscat delete .
+```
+Or, in the outside to point your folder in the command
+```bash
 obscat delete my-project
 ```
+
 ---
 
 ## Deployment
-A deployment functions as a deployment space folder on the host, it creates and runs all container instances listed in ``obscat.toml`` including multiple instances of a container—along with your application source code.
+A deployment functions as a deployment space folder on the host, it creates and runs all container instances listed in ``obscat.toml`` including multiple instances of a container, along with your application source code.
 
 ### How It Works
 ***Create your deployment folder:***
 use this command, to automatic create deployment folder and ``obscat.toml`` example template.
 ```bash
-obscat init-deployment your-deployment
+obscat init-deployment folder-name
 ```
-note: name of the folder `my-deployment` is deployment ID for register point to manage your deployment space.
+note: name of the folder `folder-name` is deployment ID for register point to manage your deployment space.
 
 ---
+
 ***add your source application:***
-copy your folder source application inside service folder `my-deployment/service`
+copy your folder source application inside service folder `folder-name/service`
 
 ***Configurate your obscat.toml***
 example:
 ```toml
 [package]
-name = "my-deployment" # ensure this package name same with your deployment folder
+name = "folder-name" # ensure this package name same with your deployment folder
 version = "0.1.0"
 
 [service.yourapps]
@@ -160,6 +187,8 @@ command = ["/bin/httpd", "-f", "-p", "80", "-h", "/www"] # your application comm
 [service.yourapps.env]
 APP_ENV = "production"
 ```
+
+---
 
 ### Example deployment Layout
 ```text
@@ -188,6 +217,8 @@ and using spesific folder:
 obscat deploy /home/youruser/your-deployment-folder
 ```
 
+---
+
 ### Undeploy
 Undeploy is automatic deleted your container service list instanly use by reading the lockfile manifest ``obscat.lock``, cleaning the mounting overlayFS, deleting the bundles folder and your source at inside your container, and clean the networking settings.
 
@@ -202,6 +233,7 @@ obscat undeploy your-deployment-folder
 ```
 
 ---
+
 ### Benchmark
 #### Deployment Performance
 
@@ -235,6 +267,7 @@ obscat undeploy your-deployment-folder
 ## Contributing
 
 Contributions are welcome! Whether it is reporting a bug, proposing new features, or submitting a pull request, your help makes `obscat` better.
+
 ---
 
 ## License
