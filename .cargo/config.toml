@@ -1,0 +1,3 @@
+# Buat file: .cargo/config.toml di dalam folder proyek obscat
+[build]
+target = "aarch64-unknown-linux-gnu"

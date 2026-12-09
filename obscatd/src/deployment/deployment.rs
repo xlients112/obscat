@@ -130,18 +130,20 @@ async fn deploy_service(
     log_info!("Creating container instance...");
     runtime_create(container_id, &svc.config.image, &service_net_config).await?;
 
-    let rootfs_dir = PathBuf::from(BUNDLE_PATH).join(container_id).join("rootfs");
+    // copy source to destination
+    if !svc.source_dir.is_empty() {
+        let rootfs_dir = PathBuf::from(BUNDLE_PATH).join(container_id).join("rootfs");
+        let clean_dest = svc.config.destination.trim_start_matches('/');
+        let target_app_dir = rootfs_dir.join(clean_dest);
+        fs::create_dir_all(&target_app_dir).await?;
 
-    let clean_dest = svc.config.destination.trim_start_matches('/');
-    let target_app_dir = rootfs_dir.join(clean_dest);
-    fs::create_dir_all(&target_app_dir).await?;
-
-    log_info!(
-        "Copying application {:?} to {:?}...",
-        svc.source_dir,
-        target_app_dir
-    );
-    copy_dir_recursive(&svc.source_dir, &target_app_dir).await?;
+        log_info!(
+            "Copying application {:?} to {:?}...",
+            svc.source_dir,
+            target_app_dir
+        );
+        copy_dir_recursive(&svc.source_dir, &target_app_dir).await?;
+    }
 
     log_info!("Turn on contianer '{}'...", container_id);
     container_start(container_id)

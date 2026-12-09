@@ -23,6 +23,7 @@ pub struct Manifest {
 pub struct ServiceConfig {
     pub image: String,
     pub source: Option<String>,
+    #[serde(default)]
     pub destination: String,
     pub command: Vec<String>,
     pub workdir: Option<String>,

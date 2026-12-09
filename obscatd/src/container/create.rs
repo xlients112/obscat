@@ -59,25 +59,28 @@ pub async fn container_create(
     )
     .await?;
 
-    let rootfs_dir = PathBuf::from(BUNDLE_PATH)
-        .join(&container_id)
-        .join("rootfs");
+    // copy source to destination
+    if !manifest.container.source.as_os_str().is_empty() {
+        let rootfs_dir = PathBuf::from(BUNDLE_PATH)
+            .join(&container_id)
+            .join("rootfs");
 
-    let clean_dest = manifest.container.destination.trim_start_matches('/');
-    let target_app_dir = rootfs_dir.join(clean_dest);
-    fs::create_dir_all(&target_app_dir).await?;
+        let clean_dest = manifest.container.destination.trim_start_matches('/');
+        let target_app_dir = rootfs_dir.join(clean_dest);
+        fs::create_dir_all(&target_app_dir).await?;
 
-    log_info!(
-        "Copying application {:?} to {:?}...",
-        manifest.container.source,
-        target_app_dir
-    );
-    let resolved_source = if manifest.container.source.is_relative() {
-        package_dir.join(&manifest.container.source)
-    } else {
-        manifest.container.source.clone()
-    };
-    copy_dir_recursive(&resolved_source, &target_app_dir).await?;
+        log_info!(
+            "Copying application {:?} to {:?}...",
+            manifest.container.source,
+            target_app_dir
+        );
+        let resolved_source = if manifest.container.source.is_relative() {
+            package_dir.join(&manifest.container.source)
+        } else {
+            manifest.container.source.clone()
+        };
+        copy_dir_recursive(&resolved_source, &target_app_dir).await?;
+    }
 
     log_info!("Turn on contianer '{}'...", &container_id);
     container_start(&container_id)

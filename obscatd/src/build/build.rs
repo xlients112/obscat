@@ -48,7 +48,7 @@ async fn deployment_build(
     image_name: String,
     image_tag: String,
 ) -> Result<(), Box<dyn Error + Send + Sync>> {
-    log_info!("Building your container image...");
+    log_info!("Building your container image from deployment...");
 
     // load lockfile manifest
     let manifest = DeployManifest::load_deploy_lock(container_id)?;
@@ -59,7 +59,7 @@ async fn deployment_build(
         .find(|(svc_name, _)| container_id.contains(svc_name.as_str()))
         .ok_or_else(|| {
             log_error!(
-                "Service untuk container '{}' tidak ditemukan di lockfile deployment",
+                "Service container '{}' not found in lockfile deployment",
                 container_id
             )
         })?;
