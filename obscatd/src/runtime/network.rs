@@ -280,25 +280,48 @@ pub async fn setup_port_forwarding(
     container_ip: &str,
     port_mapping: &str,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    let (host_port, container_port) = port_mapping
-        .split_once(':')
-        .ok_or("Format port must be like host_port:container_port (example: 8080:80)")?;
+    let parts: Vec<&str> = port_mapping.split(':').collect();
+
+    let (bind_ip, host_port, container_port) = match parts.len() {
+        3 => (parts[0], parts[1], parts[2]),
+        2 => ("0.0.0.0", parts[0], parts[1]),
+        _ => return Err("Format port must be like host_port:container_port or host_ip:host_port:container_port (example: 8080:80)".into()),
+    };
 
     let dest = format!("{}:{}", container_ip, container_port);
+    let dport_arg = format!("--dport");
+
+    let mut prerouting_args = vec!["-t", "nat", "-A", "PREROUTING", "-p", "tcp"];
+    if bind_ip != "0.0.0.0" {
+        prerouting_args.extend_from_slice(&["-d", bind_ip]);
+    }
+    prerouting_args.extend_from_slice(&[
+        &dport_arg,
+        host_port,
+        "-j",
+        "DNAT",
+        "--to-destination",
+        &dest,
+    ]);
+    Command::new("iptables")
+        .args(&prerouting_args)
+        .output()
+        .await?;
+
     Command::new("iptables")
         .args([
             "-t",
-            "nat",
+            "filter",
             "-A",
-            "PREROUTING",
+            "FORWARD",
             "-p",
             "tcp",
+            "-d",
+            container_ip,
             "--dport",
-            host_port,
+            container_port,
             "-j",
-            "DNAT",
-            "--to-destination",
-            &dest,
+            "ACCEPT",
         ])
         .output()
         .await?;
@@ -330,9 +353,7 @@ pub async fn setup_port_forwarding(
 pub async fn clean_network(
     container_id: &str,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    if let Ok(Some((_, port_mapping))) =
-        get_ip_and_port_by_id(container_id)
-    {
+    if let Ok(Some((_, port_mapping))) = get_ip_and_port_by_id(container_id) {
         if !port_mapping.trim().is_empty() {
             let container_ip = allocated_ip(container_id, "");
             let _ = cleanup_port_forwarding(&container_ip, &port_mapping).await;
@@ -377,26 +398,48 @@ pub async fn cleanup_port_forwarding(
     container_ip: &str,
     port_mapping: &str,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-    let (host_port, container_port) = port_mapping
-        .split_once(':')
-        .ok_or("Port format is not valid")?;
+    let parts: Vec<&str> = port_mapping.split(':').collect();
+
+    let (bind_ip, host_port, container_port) = match parts.len() {
+        3 => (parts[0], parts[1], parts[2]),
+        2 => ("0.0.0.0", parts[0], parts[1]),
+        _ => return Err("Port format is not valid".into()),
+    };
 
     let dest = format!("{}:{}", container_ip, container_port);
+
+    let mut prerouting_args = vec!["-t", "nat", "-D", "PREROUTING", "-p", "tcp"];
+    if bind_ip != "0.0.0.0" {
+        prerouting_args.extend_from_slice(&["-d", bind_ip]);
+    };
+    prerouting_args.extend_from_slice(&[
+        "--dport",
+        host_port,
+        "-j",
+        "DNAT",
+        "--to-destination",
+        &dest,
+    ]);
+
+    Command::new("iptables")
+        .args(&prerouting_args)
+        .output()
+        .await?;
 
     Command::new("iptables")
         .args([
             "-t",
-            "nat",
+            "filter",
             "-D",
-            "PREROUTING",
+            "FORWARD",
             "-p",
             "tcp",
+            "-d",
+            container_ip,
             "--dport",
-            host_port,
+            container_port,
             "-j",
-            "DNAT",
-            "--to-destination",
-            &dest,
+            "ACCEPT",
         ])
         .output()
         .await?;
