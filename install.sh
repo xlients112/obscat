@@ -7,10 +7,11 @@ set -eu
 OBSCAT_REPO="xlients112/obscat"
 OBSCAT_VERSION="${OBSCAT_VERSION:-v0.4.0}"
 INSTALL_DIR="/usr/local/bin"
+REPO_HOST="github.com"
 
 echo "Obscat container engine binary installer"
 echo "VERSION: ${OBSCAT_VERSION}"
-echo "read docs on github: https://${REPO_HOST:-github.com}/${OBSCAT_REPO}"
+echo "read docs on github: https://${REPO_HOST}/${OBSCAT_REPO}"
 
 # ==========================================
 # 1. CEK AKSES ROOT / SUDO
@@ -28,14 +29,55 @@ else
 fi
 
 # ==========================================
-# 2. CEK DEPENDENSI DASAR (curl & tar)
+# 2. DETEKSI DISTRO & INSTALL DEPENDENSI OTOMATIS
 # ==========================================
-for cmd in curl tar; do
+DISTRO="unknown"
+if [ -r /etc/os-release ]; then
+    # shellcheck disable=SC1091
+    . /etc/os-release
+    DISTRO="${ID:-unknown}"
+fi
+
+echo "Detected distro: ${DISTRO}"
+echo "Checking runtime dependencies (curl, tar, ip, iptables)..."
+
+NEED_INSTALL=0
+for cmd in curl tar ip iptables; do
     if ! command -v "$cmd" >/dev/null 2>&1; then
-        echo "Error: '$cmd' not found. Install $cmd first." >&2
-        exit 1
+        NEED_INSTALL=1
+        break
     fi
 done
+
+if [ "$NEED_INSTALL" -eq 1 ]; then
+    echo "Installing missing system dependencies..."
+    if command -v apk >/dev/null 2>&1; then
+        $SUDO apk update
+        $SUDO apk add --no-cache curl tar iproute2 iptables ip6tables
+    elif command -v apt-get >/dev/null 2>&1; then
+        $SUDO apt-get update
+        $SUDO apt-get install -y curl tar iproute2 iptables
+    elif command -v dnf >/dev/null 2>&1; then
+        $SUDO dnf install -y curl tar iproute iptables
+    elif command -v yum >/dev/null 2>&1; then
+        $SUDO yum install -y curl tar iproute iptables
+    elif command -v pacman >/dev/null 2>&1; then
+        $SUDO pacman -Sy --noconfirm curl tar iproute2 iptables
+    elif command -v zypper >/dev/null 2>&1; then
+        $SUDO zypper install -y curl tar iproute2 iptables
+    else
+        echo "Warning: Package manager not recognized. Please install curl, tar, iproute2, and iptables manually." >&2
+    fi
+else
+    echo "All required dependencies are already installed."
+fi
+
+# Pastikan direktori network namespace & cgroup2 siap
+$SUDO mkdir -p /var/run/netns
+if [ -d /sys/fs/cgroup ] && ! grep -q " /sys/fs/cgroup " /proc/mounts 2>/dev/null; then
+    echo "Mounting cgroup2 on /sys/fs/cgroup..."
+    $SUDO mount -t cgroup2 none /sys/fs/cgroup 2>/dev/null || true
+fi
 
 # ==========================================
 # 3. DETEKSI ARSITEKTUR & LIBC (GNU / MUSL)
@@ -76,8 +118,7 @@ trap cleanup EXIT INT TERM
 # 5. DOWNLOAD & EKSTRAK OBSCAT
 # ==========================================
 OBSCAT_TAR="obscat-${ARCH}-linux-${LIBC}.tar.gz"
-GITHUB_DOMAIN="github.com"
-OBSCAT_URL="https://${GITHUB_DOMAIN}/${OBSCAT_REPO}/releases/download/${OBSCAT_VERSION}/${OBSCAT_TAR}"
+OBSCAT_URL="https://${REPO_HOST}/${OBSCAT_REPO}/releases/download/${OBSCAT_VERSION}/${OBSCAT_TAR}"
 
 echo "Downloading obscat ${OBSCAT_URL}..."
 curl -fL --progress-bar "$OBSCAT_URL" -o "${TMP_DIR}/${OBSCAT_TAR}"
