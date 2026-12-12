@@ -84,7 +84,6 @@ jobs:
   build:
     name: Build (${{ matrix.target }})
     runs-on: ${{ matrix.os }}
-    container: ${{ matrix.container }}
     strategy:
       fail-fast: false
       matrix:
@@ -92,60 +91,76 @@ jobs:
           - os: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             archive_name: obscat-x86_64-linux-gnu.tar.gz
-            container: ""
+            is_musl: false
           - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-gnu
             archive_name: obscat-aarch64-linux-gnu.tar.gz
-            container: ""
+            is_musl: false
           - os: ubuntu-latest
             target: x86_64-unknown-linux-musl
             archive_name: obscat-x86_64-linux-musl.tar.gz
-            container: rust:alpine
+            is_musl: true
           - os: ubuntu-24.04-arm
             target: aarch64-unknown-linux-musl
             archive_name: obscat-aarch64-linux-musl.tar.gz
-            container: rust:alpine
+            is_musl: true
 
     steps:
       - name: Checkout Kode
         uses: actions/checkout@v4
 
       - name: Install Dependensi Sistem (GNU)
-        if: matrix.container == ''
+        if: matrix.is_musl == false
         run: |
           sudo apt-get update
           sudo apt-get install -y pkg-config build-essential \
             libseccomp-dev protobuf-compiler
 
       - name: Install Rust Toolchain (GNU)
-        if: matrix.container == ''
+        if: matrix.is_musl == false
         uses: dtolnay/rust-toolchain@stable
         with:
           targets: ${{ matrix.target }}
 
-      - name: Install Dependensi Sistem (Alpine MUSL)
-        if: matrix.container != ''
-        run: |
-          apk add --no-cache musl-dev gcc make pkgconfig protoc protobuf-dev \
-            libseccomp-dev libseccomp-static
-          echo "RUSTFLAGS=-C target-feature=+crt-static" >> $GITHUB_ENV
-          echo "LIBSECCOMP_STATIC=1" >> $GITHUB_ENV
-          echo "LIBSECCOMP_LIB_PATH=/usr/lib" >> $GITHUB_ENV
-
-      - name: Build Release
+      - name: Build Release (GNU)
+        if: matrix.is_musl == false
         run: cargo build --release --target ${{ matrix.target }}
 
+      - name: Build Release (MUSL via Docker Alpine)
+        if: matrix.is_musl == true
+        run: |
+          docker run --rm \
+            -v "$PWD:/work" \
+            -w /work \
+            rust:alpine \
+            sh -c '
+              apk add --no-cache musl-dev gcc make pkgconfig protoc protobuf-dev libseccomp-dev libseccomp-static && \
+              RUSTFLAGS="-C target-feature=+crt-static" \
+              LIBSECCOMP_STATIC=1 \
+              LIBSECCOMP_LIB_PATH=/usr/lib \
+              cargo build --release --target ${{ matrix.target }}
+            '
+
       - name: Kemas ke tar.gz
-        shell: sh
+        shell: bash
         run: |
           mkdir -p dist
           RELEASE_DIR="target/${{ matrix.target }}/release"
+          BINS=()
           for bin in obscat obscatd; do
             if [ -f "$RELEASE_DIR/$bin" ]; then
-              strip "$RELEASE_DIR/$bin" 2>/dev/null || true
+              sudo strip "$RELEASE_DIR/$bin" 2>/dev/null || true
+              BINS+=("$bin")
             fi
           done
-          tar -czf "dist/${{ matrix.archive_name }}" -C "$RELEASE_DIR" $(cd "$RELEASE_DIR" && ls -1 | grep -E '^(obscat|obscatd)$')
+
+          if [ ${#BINS[@]} -eq 0 ]; then
+            BIN_NAME=$(cd "$RELEASE_DIR" && find . -maxdepth 1 -type f -executable ! -name "*.*" -printf "%f\n" | head -n 1)
+            sudo strip "$RELEASE_DIR/$BIN_NAME" 2>/dev/null || true
+            BINS+=("$BIN_NAME")
+          fi
+
+          tar -czf "dist/${{ matrix.archive_name }}" -C "$RELEASE_DIR" "${BINS[@]}"
 
       - name: Upload ke GitHub Releases
         if: startsWith(github.ref, 'refs/tags/')
