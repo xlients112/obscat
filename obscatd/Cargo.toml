@@ -8,7 +8,11 @@ build = "build.rs"
 clap = "4.6.9"
 flate2 = "1.1.11"
 libc = "0.2.191"
+[target.'cfg(not(target_env = "musl"))'.dependencies]
 libcontainer = "0.8.0"
+
+[target.'cfg(target_env = "musl")'.dependencies]
+libcontainer = { version = "0.8.0", default-features = false, features = ["v2", "v1"] }
 liboci-cli = "0.8.0"
 nix = { version = "0.32.0", features = ["process"] }
 oci-spec = "0.10.0"
@@ -26,4 +30,3 @@ tonic-prost = "0.14.6"
 
 [build-dependencies]
 tonic-prost-build = "0.14.6"
-
