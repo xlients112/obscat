@@ -131,12 +131,14 @@ jobs:
         if: matrix.container != ''
         run: |
           apt-get update
-          apt-get install -y protobuf-compiler gperf curl
+          apt-get install -y protobuf-compiler gperf git autoconf automake libtool
 
-          # Build libseccomp statis menggunakan toolchain musl bawaan container
-          curl -LO https://github.com
-          tar -xzf libseccomp-2.5.5.tar.gz
-          cd libseccomp-2.5.5
+          REPO_HOST="github.com"
+          REPO_PATH="seccomp/libseccomp.git"
+          git clone --depth 1 --branch v2.5.5 "https://${REPO_HOST}/${REPO_PATH}"
+
+          cd libseccomp
+          ./autogen.sh
           CC="${{ matrix.musl_host }}-gcc" ./configure \
             --host=${{ matrix.musl_host }} \
             --prefix=${{ matrix.musl_prefix }} \
@@ -145,7 +147,6 @@ jobs:
           make -j$(nproc)
           make install
 
-          # Arahkan pkg-config dan crate libseccomp-sys ke hasil build statis
           echo "LIBSECCOMP_STATIC=1" >> $GITHUB_ENV
           echo "LIBSECCOMP_LIB_PATH=${{ matrix.musl_prefix }}/lib" >> $GITHUB_ENV
           echo "PKG_CONFIG_ALLOW_CROSS=1" >> $GITHUB_ENV
