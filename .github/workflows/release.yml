@@ -114,7 +114,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y pkg-config build-essential protobuf-compiler \
-            libseccomp-dev musl-tools
+            libseccomp-dev libelf-dev zlib1g-dev musl-tools
 
       - name: Install Rust Toolchain
         uses: dtolnay/rust-toolchain@stable
