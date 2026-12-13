@@ -30,12 +30,10 @@ fn ipam() -> &'static Mutex<IpamState> {
 pub fn allocated_ip(container_id: &str, request_ip: &str) -> String {
     let mut state = ipam().lock().unwrap_or_else(|e| e.into_inner());
 
-    // 1. Jika container_id ini sudah pernah dapat IP di siklus deploy ini, kembalikan IP yang sama
     if let Some(existing_ip) = state.assigned.get(container_id) {
         return existing_ip.clone();
     }
 
-    // 2. Jika user meminta IP statis tertentu
     let req = request_ip.trim();
     if !req.is_empty() {
         state.used_ips.insert(req.to_string());
@@ -45,7 +43,6 @@ pub fn allocated_ip(container_id: &str, request_ip: &str) -> String {
         return req.to_string();
     }
 
-    // 3. Alokasi otomatis dari subnet /16 dengan pengecekan anti-bentrok
     let mut hasher = DefaultHasher::new();
     container_id.hash(&mut hasher);
     let mut hash = hasher.finish();
@@ -63,12 +60,10 @@ pub fn allocated_ip(container_id: &str, request_ip: &str) -> String {
             return candidate;
         }
 
-        // Jika IP sudah dipakai container lain, geser hash dan cari slot kosong berikutnya
         hash = hash.wrapping_add(1);
     }
 }
 
-// Panggil fungsi ini saat container dihapus (undeploy / rollback)
 pub fn release_ip(container_id: &str) {
     let mut state = ipam().lock().unwrap_or_else(|e| e.into_inner());
     if let Some(ip) = state.assigned.remove(container_id) {
