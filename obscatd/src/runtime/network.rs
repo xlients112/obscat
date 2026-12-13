@@ -16,8 +16,11 @@ pub fn allocated_ip(container_id: &str, request_ip: &str) -> String {
     }
     let mut hasher = DefaultHasher::new();
     container_id.hash(&mut hasher);
-    let octet = ((hasher.finish() % 250) + 2) as u8;
-    format!("172.19.0.{}", octet)
+    let hash = hasher.finish();
+
+    let octet3 = ((hash >> 8) % 255) as u8;
+    let octet3 = ((hash & 0xFF) % 253 + 2) as u8;
+    format!("172.19.{}.{}", octet3, octet4)
 }
 
 pub async fn init_global_bridge() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
