@@ -96,7 +96,6 @@ pub async fn runtime_spec(
         process["terminal"] = Value::Bool(false);
         process["args"] = json!(["sh", "-c", "while true; do sleep 3600; done"]);
 
-        // D. Tambahkan Linux Capabilities standar agar apt/nginx/su tidak kena error permission
         let default_caps = json!([
             "CAP_AUDIT_WRITE",
             "CAP_KILL",
@@ -140,6 +139,21 @@ pub async fn runtime_spec(
                 ns["path"] = Value::String(format!("/var/run/netns/{}", container_id));
             }
         }
+    }
+
+    // resources limitation
+    if let Some(resources) = config.pointer_mut("/linux/resources") {
+        resources["memory"] = json!({
+            "limit": 268435456_i64,
+            "swap": 268435456_i64,
+        });
+        resources["cpu"] = json!({
+           "quota": 50000_i64,
+           "period": 100000_u64,
+        });
+        resources["pids"] = json!({
+            "limit": 128_i64
+        });
     }
 
     let ready_json = serde_json::to_string_pretty(&config)?;
