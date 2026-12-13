@@ -95,23 +95,29 @@ Before creating container, create manifest ``obscat.toml`` inside your folder pr
 example
 ```toml
 [package]
-name = "your-package-name" # your container name
+name = "your-package-name"          # Your container name
 version = "0.1.0"
 
 [container]
-image = "busybox:latest" #your image
-source = "." #your source application
-destination = "/app" #destination
+image = "busybox:latest"            # Your image
+source = "."                        # Your source application
+destination = "/app"                # Destination
 command = ["/bin/sh", "-c", "httpd -f -p 8080 -h /app"] #some command
 workdir = "/app"
-ports = "8080:80" #setting your container port
-network_mode = "bridge" #netowrk mode, delete this if you want using default
-ip_address = "10.88.0.15" #container IP (opsional)
+ports = "8080:80"                   # Setting your container port
+network_mode = "bridge"             # Netowrk mode, delete this if you want using default
+ip_address = "10.88.0.15"           # Container IP (opsional)
 
-[container.env] #container ENV
+[container.env]                     # Container ENV
 APP_ENV = "production"
 MY_API_KEY = "API_key_xxxxx"
 PORT = "8080"
+
+# Optional By Default
+[container.resources]               # Limitation resources
+mem = "256M"                        # Memory limit, format: 21287 / 1GB / 1.5GB / 512Kb / 2 GB, etc
+cpu = 0.5                           # Cpu Limit
+pids = 128                          # PIDS Limit (avoid fork bomb)
 ```
 
 or using templates command with:
@@ -174,18 +180,24 @@ copy your folder source application inside service folder `folder-name/service`
 example:
 ```toml
 [package]
-name = "folder-name" # ensure this package name same with your deployment folder
+name = "folder-name"                # ensure this package name same with your deployment folder
 version = "0.1.0"
 
 [service.yourapps]
-image = "busybox:latest" # Register the image you have installed.
-destination = "/www" # destination path
-workdir = "/www"  # work directory
-ports = "8080:80" # custom port
+image = "busybox:latest"            # Register the image you have installed.
+destination = "/www"                # destination path
+workdir = "/www"                    # work directory
+ports = "8080:80"                   # custom port
 command = ["/bin/httpd", "-f", "-p", "80", "-h", "/www"] # your application command
 
 [service.yourapps.env]
 APP_ENV = "production"
+
+# Optional By Default
+[service.yourapps.resources]    # Limitation resources
+mem = "512M"                    # Memory Limit, format: 21287 / 1GB / 1.5GB / 512Kb / 2 GB, etc
+cpu = 1.0                       # Cpu Limit
+pids = 200                      # PIDS limit (avoid fork bomb)
 ```
 
 ---
