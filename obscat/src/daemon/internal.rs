@@ -3,8 +3,13 @@ use std::path::Path;
 // use crate::grpcutils;
 use crate::obscat_proto::container_service_client::ContainerServiceClient;
 use crate::obscat_proto::{
-    BuildRequest, CreateRequest, DeleteRequest, KillRequest, ListRequest, RestartRequest, RunRequest, StateRequest, StreamLogsRequest,
+    BuildRequest, CreateRequest, DeleteRequest, KillRequest, ListRequest, RestartRequest,
+    RunRequest, SneakRequest, StateRequest, StreamLogsRequest,
 };
+use crossterm::terminal::{disable_raw_mode, enable_raw_mode};
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::sync::mpsc;
+use tokio_stream::wrappers::ReceiverStream;
 use tonic::{Request, transport::Channel};
 
 pub async fn daemon_debug(
@@ -250,5 +255,64 @@ pub async fn daemon_kill(
             eprintln!("GRPC Connection failes\nError: {}", e.message());
         }
     }
+    Ok(())
+}
+
+// daemon sneak exec
+pub async fn daemon_sneak_exec(
+    client: &mut ContainerServiceClient<Channel>,
+    container_id: &str,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let (tx, rx) = mpsc::channel(128);
+
+    tx.send(SneakRequest {
+        container_id: container_id.to_string(),
+        stdin_data: vec![],
+    })
+    .await?;
+
+    let response = match client.sneak(ReceiverStream::new(rx)).await {
+        Ok(res) => res,
+        Err(e) => {
+            eprintln!("GRPC Connection failed\nError: {}", e.message());
+            return Ok(());
+        }
+    };
+
+    let mut out_stream = response.into_inner();
+
+    enable_raw_mode()?;
+
+    let stdin_task = tokio::spawn(async move {
+        let mut stdin = tokio::io::stdin();
+        let mut buf = [0u8; 1024];
+        while let Ok(n) = stdin.read(&mut buf).await {
+            if n == 0 {
+                break;
+            }
+            if tx
+                .send(SneakRequest {
+                    container_id: String::new(),
+                    stdin_data: buf[..n].to_vec(),
+                })
+                .await
+                .is_err()
+            {
+                break;
+            }
+        }
+    });
+
+    let mut stdout = tokio::io::stdout();
+    while let Ok(Some(msg)) = out_stream.message().await {
+        if !msg.stdout_data.is_empty() {
+            stdout.write_all(&msg.stdout_data).await?;
+            stdout.flush().await?;
+        }
+    }
+
+    stdin_task.abort();
+    disable_raw_mode()?;
+    println!();
     Ok(())
 }

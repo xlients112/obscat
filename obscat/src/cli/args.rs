@@ -17,52 +17,30 @@ pub enum VendorList {
 pub enum Commands {
     // basic cmd
     Version,
-    InitDeployment {
-        folder: String, 
-    },
+    InitDeployment { folder: String },
 
     InitManifest {},
     // daemon start, check, stop
-    DaemonStart {
-
-    },
-    DaemonStop {
-
-    },
+    DaemonStart {},
+    DaemonStop {},
     DaemonCheck {},
 
     // image manager
     Image(ImageArgs),
 
     // deploy cli
-    Deploy {
-        path: String,
-    },
-    Undeploy {
-        path: String,
-    },
+    Deploy { path: String },
+    Undeploy { path: String },
 
     // CLI COMMANDS INTI KE DAEMON
-    Create {
-        path: String,
-    },
-    Delete {
-        path: String,
-    },
-    Restart {
-        id: String
-    },
-    State {
-        id: String,
-    },
+    Create { path: String },
+    Delete { path: String },
+    Restart { id: String },
+    Sneak { id: String },
+    State { id: String },
     List {},
-    Run {
-        id: String,
-    },
-    Kill {
-        id: String,
-        signal: String,
-    },
+    Run { id: String },
+    Kill { id: String, signal: String },
 }
 
 #[derive(Args, Debug)]
