@@ -2,7 +2,7 @@
   <img src="obscat.png" alt="Obscat Logo" width="200">
   
   <h1>Obscat</h1>
-  <p><strong>Fast, lightweight, zero-build OCI container engine manager built with Rust.</strong></p>
+  <p><strong>Fast, lightweight, zero-build OCI container engine manager.</strong></p>
 
   <p align="center">
     <img src="https://img.shields.io/badge/Rust-000000?logo=rust&logoColor=white" alt="Rust" />
@@ -14,7 +14,7 @@
 
 ## Why Obscat?
 
-Traditional container workflows force you to write Dockerfiles, build intermediate image layers, and run heavy background daemons just to deploy local or multi-service applications.
+Traditional container workflows force you to write manifest like Dockerfile, build intermediate image layers, and run heavy background daemons just to deploy local or multi-service applications, And you require learning the basic syntax of a Dockerfile or manifest file, Obscat? It’s just a standard TOML file that’s easy to understand, with interactive fields.
 
 **Obscat** eliminates the build step entirely:
 * **Zero-Build Deployment:** Mount application directories directly onto shared base images via Linux **OverlayFS**—deploy 10+ isolated containers in ~1.1 seconds without building images.
