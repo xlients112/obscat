@@ -33,7 +33,7 @@ Obscat runs natively on Linux and relies directly on kernel isolation primitives
 You can install both `obscat` and `obscatd` directly using the official installation script:
 
 ```bash
-curl -fsSL https://githubusercontent.com | sh
+curl -fsSL https://raw.githubusercontent.com/xlients112/obscat/refs/heads/main/install.sh | sh
 ```
 
 The installer will automatically:
