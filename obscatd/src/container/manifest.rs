@@ -134,7 +134,7 @@ impl Manifest {
             })
             .collect();
 
-        let short_name: String = sanitized.chars().take(12).collect();
+        let short_name: String = sanitized;
         let trimmed_name = short_name.trim_matches('-');
 
         let nanos = SystemTime::now()

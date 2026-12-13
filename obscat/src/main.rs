@@ -16,8 +16,11 @@ use std::fs;
 use std::process::Stdio;
 use std::time::Duration;
 
+use hyper_util::rt::TokioIo;
+use tokio::net::UnixStream;
 use tokio::process::Command;
 use tonic;
+use tower::service_fn;
 
 use crate::cli::args::{Cli, Commands, ImageSubcommands};
 use crate::cli::cummon;
@@ -27,7 +30,7 @@ use crate::daemon::internal;
 use crate::obscat_proto::StreamLogsRequest;
 use crate::obscat_proto::container_service_client::ContainerServiceClient;
 use clap::Parser;
-use tonic::transport::Channel;
+use tonic::transport::{Channel, Uri};
 
 const PID_FILE: &str = "/var/run/obscatd/obscatd.pid";
 
@@ -45,13 +48,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         None
     } else {
         // grpc connection
+        let socket_path = "/run/obscatd.sock";
         let endpoint =
-            Channel::from_static("http://127.0.0.1:5005").connect_timeout(Duration::from_secs(3));
+            Channel::from_static("http://[::]:5005").connect_timeout(Duration::from_secs(3));
 
-        let channel = endpoint.connect().await.map_err(|e| {
+        let channel = endpoint.connect_with_connector(service_fn(move |_: Uri| async move {
+            let stream = UnixStream::connect(socket_path).await?;
+            Ok::<_, std::io::Error>(TokioIo::new(stream))
+        }))
+            .await.map_err(|e| {
             format!(
-                "Failed to connect obscat daemon, ensure the obscat daemon is started, Error: {}",
-                e
+                "Failed to connect obscat daemon at {}, ensure the obscat daemon is started, Error: {}",
+                socket_path, e
             )
         })?;
         let grpc_client = ContainerServiceClient::new(channel);
@@ -235,6 +243,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
             let client = client.as_mut().unwrap();
             if let Err(e) = internal::daemon_restart(client, &id).await {
                 eprintln!("failed to run task command restart\nError: {}", e)
+            }
+        }
+
+        Commands::Sneak { id } => {
+            let client = client.as_mut().unwrap();
+            if let Err(e) = internal::daemon_sneak_exec(client, &id).await {
+                eprintln!("failed to run task command sneak\nError: {}", e)
             }
         }
 

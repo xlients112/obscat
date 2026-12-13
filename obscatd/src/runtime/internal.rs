@@ -5,12 +5,19 @@ use std::{
     time::Duration,
 };
 
+use liboci_cli::Exec;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use tokio::{fs, process::Command, time::sleep};
 
 use crate::{
-    internal_proto::NetworkConfig, log_error, log_success, runtime::{container_internal::container_cmd, network}, utils::{BUNDLE_PATH, IMAGES_PATH, LOGS_PATH, YOUKI_ROOT},
+    internal_proto::NetworkConfig,
+    log_error, log_success,
+    runtime::{
+        container_internal::{container_cmd, handle_exec},
+        network,
+    },
+    utils::{BUNDLE_PATH, IMAGES_PATH, LOGS_PATH, YOUKI_ROOT},
 };
 // youki state
 #[derive(Debug, Deserialize)]
@@ -141,7 +148,9 @@ pub async fn runtime_spec(
 }
 
 // runtime create
-pub async fn resolve_image(image: &str) -> Result<PathBuf, Box<dyn std::error::Error + Send + Sync>> {
+pub async fn resolve_image(
+    image: &str,
+) -> Result<PathBuf, Box<dyn std::error::Error + Send + Sync>> {
     let (repo, tag) = if let Some((r, t)) = image.split_once(':') {
         (r.to_string(), t.to_string())
     } else {
@@ -454,7 +463,6 @@ pub async fn container_start(
         let err = String::from_utf8_lossy(&output.stderr);
         Err(log_error!("Failed to start container '{}': {},", container_id, err).into())
     }
-
 }
 
 pub async fn runtime_kill(
@@ -491,4 +499,32 @@ pub async fn runtime_kill(
         .arg(container_id);
 
     Ok(())
+}
+
+pub fn container_exec(
+    container_id: &str,
+    console_socket_path: &str,
+) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let args = Exec {
+        container_id: container_id.to_string(),
+        console_socket: Some(PathBuf::from(console_socket_path)),
+        pid_file: None,
+        cwd: None,
+        env: vec![],
+        process: None,
+        no_new_privs: false,
+        tty: true,
+        user: None,
+        additional_gids: vec![],
+        detach: true,
+        process_label: None,
+        apparmor: None,
+        cap: vec![],
+        preserve_fds: 0,
+        ignore_paused: false,
+        cgroup: None,
+        command: vec!["/bin/sh".to_string()],
+    };
+
+    handle_exec(args, PathBuf::from(YOUKI_ROOT))
 }

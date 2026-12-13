@@ -93,9 +93,6 @@ impl Manifest {
                 }
             })
             .collect::<String>()
-            .chars()
-            .take(10)
-            .collect::<String>()
             .trim_matches('-')
             .to_string();
 
@@ -113,7 +110,7 @@ impl Manifest {
     }
 
     pub fn create_container_id(&self, service_name: &str) -> String {
-        let sanitize = |input: &str, max_len: usize| -> String {
+        let sanitize = |input: &str| -> String {
             let s: String = input
                 .chars()
                 .map(|c| {
@@ -124,15 +121,11 @@ impl Manifest {
                     }
                 })
                 .collect();
-            s.chars()
-                .take(max_len)
-                .collect::<String>()
-                .trim_matches('-')
-                .to_string()
+            s.trim_matches('-').to_string()
         };
 
-        let pkg_part = sanitize(&self.package.name, 8);
-        let svc_part = sanitize(service_name, 8);
+        let pkg_part = sanitize(&self.package.name);
+        let svc_part = sanitize(service_name);
 
         let nanos = SystemTime::now()
             .duration_since(UNIX_EPOCH)

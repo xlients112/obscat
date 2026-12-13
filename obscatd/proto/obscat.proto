@@ -14,6 +14,20 @@ service ContainerService {
   rpc Deploy (DeployRequest) returns (DeployResponse);
   rpc Undeploy (UndeployRequest) returns (UndeployResponse);
   rpc Build (BuildRequest) returns (BuildResponse);
+  rpc Sneak (stream SneakRequest) returns (stream SneakResponse);
+}
+
+
+// sneak exec
+message SneakRequest {
+    string container_id = 1;
+    bytes stdin_data = 2;
+}
+
+message SneakResponse {
+    bool   sucess  = 1;
+    string message = 2;
+    bytes stdout_data = 3;
 }
 
 // Build

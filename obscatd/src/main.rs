@@ -11,22 +11,38 @@ pub mod supervisor;
 pub mod utils;
 // pub mod mod;
 
+use std::fs;
+use std::os::fd::FromRawFd;
+use std::path::Path;
+
 use crate::build::build::image_build;
 use crate::container::create::{container_create, container_delete};
 use crate::deployment::deployment::{deploy, undeploy};
 use crate::internal_proto::{
-    BuildRequest, BuildResponse, CreateRequest, CreateResponse, DeleteRequest, DeleteResponse, DeployRequest, DeployResponse, KillRequest, KillResponse, ListRequest, ListResponse, RestartRequest, RestartResponse, RunRequest, RunResponse, StateRequest, StateResponse, StreamLogsRequest, StreamLogsResponse, UndeployRequest, UndeployResponse,
+    BuildRequest, BuildResponse, CreateRequest, CreateResponse, DeleteRequest, DeleteResponse,
+    DeployRequest, DeployResponse, KillRequest, KillResponse, ListRequest, ListResponse,
+    RestartRequest, RestartResponse, RunRequest, RunResponse, SneakRequest, SneakResponse,
+    StateRequest, StateResponse, StreamLogsRequest, StreamLogsResponse, UndeployRequest,
+    UndeployResponse,
 };
 use crate::runtime::container_internal::{ContainerCli, run_worker_container};
 use crate::runtime::db::update_container_state;
+use crate::runtime::internal::container_exec;
 use crate::runtime::logging::{init_global_capture, subscribe_logs};
 use crate::runtime::{db, init, internal, network};
 use crate::supervisor::reconciliation::init_reconcile;
 use crate::supervisor::restart::restart;
+use crate::utils::RUN_ROOT;
 use clap::{Parser, Subcommand};
 use internal_proto::container_service_server::{ContainerService, ContainerServiceServer};
+use passfd::FdPassingExt;
+use tokio::fs::File;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::UnixListener;
+use tokio::sync::mpsc;
 use tokio_stream::StreamExt;
-use tokio_stream::wrappers::BroadcastStream;
+use tokio_stream::wrappers::{BroadcastStream, ReceiverStream, UnixListenerStream};
+use tonic::Streaming;
 use tonic::{Request, Response, Status, transport::Server};
 
 type LogStream = std::pin::Pin<
@@ -51,6 +67,7 @@ enum AppSubcommand {
 #[tonic::async_trait]
 impl ContainerService for ObscatService {
     type StreamLogsStream = LogStream;
+    type SneakStream = ReceiverStream<Result<SneakResponse, Status>>;
 
     async fn stream_logs(
         &self,
@@ -252,6 +269,94 @@ impl ContainerService for ObscatService {
         })
     }
 
+    // sneak exec container
+    async fn sneak(
+        &self,
+        request: Request<Streaming<SneakRequest>>,
+    ) -> Result<Response<Self::SneakStream>, Status> {
+        let mut in_stream = request.into_inner();
+
+        let first_msg = in_stream
+            .message()
+            .await?
+            .ok_or_else(|| Status::invalid_argument("Missing container_id"))?;
+        let cid = first_msg.container_id;
+
+        let socket_path = format!("{}/console_{}.sock", RUN_ROOT, cid);
+        let _ = std::fs::remove_file(&socket_path);
+
+        let std_listener = UnixListener::bind(&socket_path)
+            .map_err(|e| Status::internal(format!("Failed to bind console socket: {}", e)))?;
+
+        let cid_clone = cid.clone();
+        let sock_clone = socket_path.clone();
+        std::thread::spawn(move || {
+            if let Err(e) = container_exec(&cid_clone, &sock_clone) {
+                eprintln!("libcontainer exec error: {}", e);
+            }
+        });
+
+        let (tokio_stream, _) = std_listener
+            .accept()
+            .await
+            .map_err(|e| Status::internal(e.to_string()))?;
+        let std_stream = tokio_stream
+            .into_std()
+            .map_err(|e| Status::internal(e.to_string()))?;
+        std_stream
+            .set_nonblocking(false)
+            .map_err(|e| Status::internal(e.to_string()))?;
+        let pty_fd = std_stream
+            .recv_fd()
+            .map_err(|e| Status::internal(e.to_string()))?;
+
+        let _ = std::fs::remove_file(&socket_path);
+
+        let pty_write_fd = unsafe { libc::dup(pty_fd) };
+        if pty_write_fd < 0 {
+            return Err(Status::internal("Failed to dup PTY fd"));
+        }
+
+        let mut pty_reader = unsafe { File::from_raw_fd(pty_fd) };
+        let mut pty_writer = unsafe { File::from_raw_fd(pty_write_fd) };
+
+        let (tx, rx) = mpsc::channel(128);
+
+        tokio::spawn(async move {
+            let mut buf = [0u8; 4096];
+            while let Ok(n) = pty_reader.read(&mut buf).await {
+                if n == 0 {
+                    break;
+                }
+                if tx
+                    .send(Ok(SneakResponse {
+                        sucess: true,
+                        message: String::new(),
+                        stdout_data: buf[..n].to_vec(),
+                    }))
+                    .await
+                    .is_err()
+                {
+                    break;
+                }
+            }
+        });
+
+        tokio::spawn(async move {
+            while let Ok(Some(msg)) = in_stream.message().await {
+                if !msg.stdin_data.is_empty() {
+                    if pty_writer.write_all(&msg.stdin_data).await.is_err() {
+                        break;
+                    }
+                    let _ = pty_writer.flush().await;
+                }
+            }
+        });
+
+
+        Ok(Response::new(ReceiverStream::new(rx)))
+    }
+
     // state container
     async fn state(
         &self,
@@ -302,16 +407,29 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 }
 
 async fn tokio_main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+
+
+    // init runtime mounts
+    if let Err(e) = init::ensure_runtime_mounts().await {
+        eprintln!(
+            "Failed to init cgroups and runtime network mounts\nError: {}",
+            e
+        );
+        return Err(e);
+    }
+
     // debug capture
     let _ = init_global_capture();
     // init network
     if let Err(e) = network::init_global_bridge().await {
-        eprintln!("Failed to init network global\nError: {}", e)
+        eprintln!("Failed to init network global\nError: {}", e);
+        return Err(e);
     }
 
     // init global system
     if let Err(e) = init::init_system().await {
-        eprintln!("Failed to init global system\nError: {}", e)
+        eprintln!("Failed to init global system\nError: {}", e);
+        return Err(e);
     }
 
     // init database
@@ -324,14 +442,21 @@ async fn tokio_main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     }
 
     // grpc server
-    let addr = "0.0.0.0:5005".parse()?;
+    let socket_path = "/run/obscatd.sock";
+    if Path::new(socket_path).exists() {
+        fs::remove_file(socket_path)?;
+    };
+
+    let uds = UnixListener::bind(socket_path)?;
+    let uds_stream = UnixListenerStream::new(uds);
+
     let obscat_service = ObscatService::default();
-    println!("grpc start {}", addr);
+
     Server::builder()
         .add_service(ContainerServiceServer::new(obscat_service))
-        .serve(addr)
+        .serve_with_incoming(uds_stream)
         .await?;
-    println!("obscatd daemon server has been started at {}", addr);
+    println!("obscatd daemon server has been started at {}", socket_path);
 
     Ok(())
 }
