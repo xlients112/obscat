@@ -72,12 +72,6 @@ else
     echo "All required dependencies are already installed."
 fi
 
-# Pastikan direktori network namespace & cgroup2 siap
-$SUDO mkdir -p /var/run/netns
-if [ -d /sys/fs/cgroup ] && ! grep -q " /sys/fs/cgroup " /proc/mounts 2>/dev/null; then
-    echo "Mounting cgroup2 on /sys/fs/cgroup..."
-    $SUDO mount -t cgroup2 none /sys/fs/cgroup 2>/dev/null || true
-fi
 
 # ==========================================
 # 3. DETEKSI ARSITEKTUR & LIBC (GNU / MUSL)

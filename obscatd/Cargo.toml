@@ -11,6 +11,7 @@ libc = "0.2.191"
 liboci-cli = "0.8.0"
 nix = { version = "0.32.0", features = ["process"] }
 oci-spec = "0.10.0"
+passfd = "0.1.6"
 prost = "0.14.4"
 rusqlite = { version = "0.43.0", features = ["bundled"] }
 serde = { version = "1.0.229", features = ["derive"] }
