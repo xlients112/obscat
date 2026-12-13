@@ -104,6 +104,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
                 }
             }
 
+            fs::create_dir_all("/var/run/obscatd")?;
+            fs::create_dir_all("/var/log/obscatd")?;
             let log_file_path = "/var/log/obscatd/obscatd.log";
             let stdout_file = std::fs::File::create(log_file_path)?;
             let stderr_file = stdout_file.try_clone()?;
