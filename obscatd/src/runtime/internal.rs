@@ -505,6 +505,16 @@ pub fn container_exec(
     container_id: &str,
     console_socket_path: &str,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
+    let check_bash = Path::new(BUNDLE_PATH)
+        .join(container_id)
+        .join("rootfs/bin/bash");
+
+    let default_shell = if check_bash.exists() {
+        "/bin/bash".to_string()
+    } else {
+        "/bin/sh".to_string()
+    };
+
     let args = Exec {
         container_id: container_id.to_string(),
         console_socket: Some(PathBuf::from(console_socket_path)),
@@ -523,7 +533,7 @@ pub fn container_exec(
         preserve_fds: 0,
         ignore_paused: false,
         cgroup: None,
-        command: vec!["/bin/sh".to_string()],
+        command: vec![default_shell],
     };
 
     handle_exec(args, PathBuf::from(YOUKI_ROOT))
