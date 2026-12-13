@@ -128,7 +128,13 @@ async fn deploy_service(
     };
 
     log_info!("Creating container instance...");
-    runtime_create(container_id, &svc.config.image, &service_net_config).await?;
+    runtime_create(
+        container_id,
+        &svc.config.image,
+        &service_net_config,
+        svc.config.resources.as_ref(),
+    )
+    .await?;
 
     // copy source to destination
     if !svc.source_dir.is_empty() {

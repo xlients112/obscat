@@ -56,6 +56,7 @@ pub async fn container_create(
         &container_id,
         &manifest.container.image,
         &service_net_config,
+        manifest.container.resources.as_ref(),
     )
     .await?;
 

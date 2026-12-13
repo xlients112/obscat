@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::{
     log_error,
+    runtime::internal::ResourceConfig,
     utils::{LOCK_FILE, MANIFEST_FILE},
 };
 
@@ -36,6 +37,7 @@ pub struct ContainerConfig {
     pub ip_address: Option<String>,
     #[serde(default)]
     pub env: HashMap<String, String>,
+    pub resources: Option<ResourceConfig>,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]

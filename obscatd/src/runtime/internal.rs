@@ -6,7 +6,7 @@ use std::{
 };
 
 use liboci_cli::Exec;
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::{fs, process::Command, time::sleep};
 
@@ -38,6 +38,13 @@ struct ImageRecord {
     layers: Vec<String>,
 }
 
+#[derive(Debug, Serialize, Deserialize, Clone, PartialEq)]
+pub struct ResourceConfig {
+    pub mem: Option<String>,
+    pub cpu: Option<f64>,
+    pub pids: Option<i64>,
+}
+
 // get container pid
 pub async fn get_container_pid(
     container_id: &str,
@@ -65,9 +72,36 @@ pub async fn get_container_pid(
     }
 }
 
+fn parse_memory_bytes(input: &str) -> Result<i64, Box<dyn std::error::Error + Send + Sync>> {
+    let trimmed = input.trim();
+    if trimmed.is_empty() {
+        return Err("Memory limit string cannot be empty".into());
+    }
+
+    let num_end = trimmed
+        .find(|c: char| !c.is_ascii_digit() && c != '.')
+        .unwrap_or(trimmed.len());
+
+    let (num_str, unit_str) = trimmed.split_at(num_end);
+    let value: f64 = num_str
+        .parse()
+        .map_err(|_| format!("Invalid memory number format: '{}'", input))?;
+
+    let multiplier: f64 = match unit_str.trim().to_ascii_lowercase().as_str() {
+        "" | "b" => 1.0,
+        "k" | "kb" | "ki" | "kib" => 1024.0,
+        "m" | "mb" | "mi" | "mib" => 1024.0 * 1024.0,
+        "g" | "gb" | "gi" | "gib" => 1024.0 * 1024.0 * 1024.0,
+        other => return Err(format!("Unsupported memory unit: '{}'", other).into()),
+    };
+
+    Ok((value * multiplier) as i64)
+}
+
 // runtime spec
 pub async fn runtime_spec(
     container_id: &str,
+    resource_cfg: Option<&ResourceConfig>,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     let bundle = Path::new(BUNDLE_PATH).join(container_id);
 
@@ -142,18 +176,29 @@ pub async fn runtime_spec(
     }
 
     // resources limitation
-    if let Some(resources) = config.pointer_mut("/linux/resources") {
-        resources["memory"] = json!({
-            "limit": 268435456_i64,
-            "swap": 268435456_i64,
-        });
-        resources["cpu"] = json!({
-           "quota": 50000_i64,
-           "period": 100000_u64,
-        });
-        resources["pids"] = json!({
-            "limit": 128_i64
-        });
+    if let (Some(cfg), Some(resources)) = (resource_cfg, config.pointer_mut("/linux/resources")) {
+        if let Some(mem_str) = &cfg.mem {
+            let bytes = parse_memory_bytes(mem_str)?;
+            resources["memory"] = json!({
+                "limit": bytes,
+                "swap": bytes,
+            });
+        }
+
+        if let Some(cpu_cores) = cfg.cpu {
+            let period: i64 = 100_000;
+            let quota = (cpu_cores * period as f64) as i64;
+            resources["cpu"] = json!({
+               "quota": quota,
+               "period": period,
+            });
+        }
+
+        if let Some(pids_limit) = cfg.pids {
+            resources["pids"] = json!({
+                "limit": pids_limit,
+            });
+        }
     }
 
     let ready_json = serde_json::to_string_pretty(&config)?;
@@ -211,6 +256,7 @@ pub async fn runtime_create(
     container_id: &str,
     image: &str,
     net_config: &NetworkConfig,
+    resource_cfg: Option<&ResourceConfig>,
 ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     // setup container before create container
     if let Err(e) = network::network_config_setup(container_id, net_config).await {
@@ -249,7 +295,7 @@ pub async fn runtime_create(
     }
 
     // creating spec for container
-    runtime_spec(container_id).await?;
+    runtime_spec(container_id, resource_cfg).await?;
 
     let mut create = container_cmd()?;
     let create_out = create
