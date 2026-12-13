@@ -5,7 +5,7 @@ set -eu
 # KONFIGURASI REPO & VERSI
 # ==========================================
 OBSCAT_REPO="xlients112/obscat"
-OBSCAT_VERSION="${OBSCAT_VERSION:-v0.4.0}"
+OBSCAT_VERSION="${OBSCAT_VERSION:-latest}"
 INSTALL_DIR="/usr/local/bin"
 REPO_HOST="github.com"
 
@@ -107,20 +107,19 @@ cleanup() {
     rm -rf "$TMP_DIR"
 }
 trap cleanup EXIT INT TERM
-
 # ==========================================
 # 5. DOWNLOAD & EKSTRAK OBSCAT
 # ==========================================
 OBSCAT_TAR="obscat-${ARCH}-linux-${LIBC}.tar.gz"
-OBSCAT_URL="https://${REPO_HOST}/${OBSCAT_REPO}/releases/download/${OBSCAT_VERSION}/${OBSCAT_TAR}"
+
+if [ "$OBSCAT_VERSION" = "latest" ]; then
+    OBSCAT_URL="https://${REPO_HOST}/${OBSCAT_REPO}/releases/latest/download/${OBSCAT_TAR}"
+else
+    OBSCAT_URL="https://${REPO_HOST}/${OBSCAT_REPO}/releases/download/${OBSCAT_VERSION}/${OBSCAT_TAR}"
+fi
 
 echo "Downloading obscat ${OBSCAT_URL}..."
 curl -fL --progress-bar "$OBSCAT_URL" -o "${TMP_DIR}/${OBSCAT_TAR}"
-
-echo "Unzip obscat to ${INSTALL_DIR}..."
-tar -xzf "${TMP_DIR}/${OBSCAT_TAR}" -C "$TMP_DIR"
-$SUDO install -m 755 "${TMP_DIR}/obscat" "${INSTALL_DIR}/obscat"
-$SUDO install -m 755 "${TMP_DIR}/obscatd" "${INSTALL_DIR}/obscatd"
 
 # ==========================================
 # 6. VERIFIKASI INSTALASI
