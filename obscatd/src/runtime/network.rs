@@ -19,7 +19,7 @@ pub fn allocated_ip(container_id: &str, request_ip: &str) -> String {
     let hash = hasher.finish();
 
     let octet3 = ((hash >> 8) % 255) as u8;
-    let octet3 = ((hash & 0xFF) % 253 + 2) as u8;
+    let octet4 = ((hash & 0xFF) % 253 + 2) as u8;
     format!("172.19.{}.{}", octet3, octet4)
 }
 
