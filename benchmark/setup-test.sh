@@ -2,10 +2,10 @@
 set -e
 
 DEPLOY_DIR="deploy-test"
-COUNT=1000
+COUNT="${1:-300}"
 
 echo "[1/3] Configuring kernel parameters for $COUNT containers..."
-# Increase inotify, PID, and ARP cache limits (essential for 1000 veth/bridge interfaces)
+# Increase inotify, PID, and ARP cache limits (essential for hundreds of veth/bridge interfaces)
 sudo sysctl -w fs.inotify.max_user_instances=8192 >/dev/null
 sudo sysctl -w fs.inotify.max_user_watches=524288 >/dev/null
 sudo sysctl -w kernel.pid_max=4194304 >/dev/null
@@ -39,7 +39,7 @@ with open(os.path.join(base_dir, "obscat.toml"), "w") as f:
         f.write(f"""[service.{svc_name}]
 image = "alpine:latest"
 destination = "/app"
-command = ["/bin/sh", "-c", "sleep infinity"]
+command = ["/bin/sleep", "infinity"]
 workdir = "/app"
 
 [service.{svc_name}.resources]

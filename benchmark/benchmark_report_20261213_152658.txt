@@ -1,0 +1,63 @@
+Benchmark completed! Report saved to: benchmark_report_20261213_152658.txt
+
+====================================================================
+                  OBSCAT CONTAINER ENGINE BENCHMARK
+====================================================================
+Timestamp        : 2026-12-13 15:27:53 UTC
+Target Path      : /root/deploy-test
+Deploy Status    : SUCCESS (Exit Code: 0)
+--------------------------------------------------------------------
+SYSTEM SPECIFICATIONS
+--------------------------------------------------------------------
+OS / Kernel      : Linux 6.8.0-155-generic
+CPU Model        : Intel Xeon E312xx (Sandy Bridge, IBRS upda (1 vCPU)
+Host Memory      : 1.9Gi Total (1.0Gi Available Now)
+Daemon PID(s)    : 4638 5362 (obscatd)
+Container Count  : 364 newly deployed (364 total active)
+====================================================================
+
+1. EXECUTION TIME & THROUGHPUT METRICS
++------------------------------------------+-----------------------+
+
+| Metric                                   | Value                 |
++------------------------------------------+-----------------------+
+
+| Total Wall-Clock Deploy Time             | 53.188 s              |
+| Average Time per Container               | 146.12 ms             |
+| Deployment Throughput                    | 6.84 containers/s     |
+| CLI Peak Memory Usage (obscat)           | 6.38 MB               |
++------------------------------------------+-----------------------+
+
+2. DAEMON RESOURCE FOOTPRINT (obscatd - All Processes)
++------------------------------------------+-----------+-----------+
+
+| Lifecycle Phase                          | CPU (%)   | RAM (MB)  |
++------------------------------------------+-----------+-----------+
+
+| Pre-Deploy (Idle)                        | 0.00%     | 25.82     |
+| Average Load (During Deploy)             | 5.32%     | -         |
+| Peak Load (During Deploy)                | 10.80%    | 26.67     |
+| Post-Deploy (Steady Running)             | 0.00%     | 26.67     |
++------------------------------------------+-----------+-----------+
+
+| Net Daemon RAM Overhead (Idle->Running)  |           | +0.85 MB  |
+| Daemon Overhead per Container            |           | 2.39 KB   |
++------------------------------------------+-----------+-----------+
+
+3. SYSTEM-WIDE MEMORY IMPACT (Kernel + Workloads + Daemon)
++------------------------------------------+-----------------------+
+
+| Metric                                   | Value                 |
++------------------------------------------+-----------------------+
+
+| Host Used RAM (Pre-Deploy)               | 544.63 MB             |
+| Host Used RAM (Post-Deploy)              | 893.98 MB             |
+| Total Host RAM Delta (All Layers)        | +349.35 MB            |
+| Total Footprint per Container (Full)     | 0.96 MB               |
++------------------------------------------+-----------------------+
+
+====================================================================
+Note: CPU sampled via /proc/[pid]/stat deltas (100ms intervals).
+      System-wide impact includes container processes, OverlayFS,
+      network namespaces, and cgroups.
+====================================================================

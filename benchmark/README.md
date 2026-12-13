@@ -1,89 +1,133 @@
 # Obscat Container Engine — Benchmark
 
-This page contains benchmark results for Obscat Container Engine, focusing on daemon resource consumption and container deployment performance.
-
-The primary goal is to measure the overhead introduced by `obscatd`, independently from the workloads running inside containers.
+This page documents performance benchmarks for Obscat Container Engine, measuring daemon resource overhead, deployment throughput, and system-wide memory impact.
 
 ## Benchmark Results
 
-### v0.1.3
+### Latest Release (364-Container Stress Test)
 
 #### Test Environment
 
 | Property | Value |
-|---|---|
-| Test Date | November 22, 2026 |
-| Environment | Cloud VPS |
-| Operating System | Linux |
-| Kernel | 6.8.0-147-generic |
-| CPU | Intel Xeon E312xx (Sandy Bridge) |
-| CPU Frequency | 2.0 GHz |
-| Total Host RAM | 1.96 GiB |
-| BIOS | RHEL 9.8.9 PC (Q35 + ICH9) |
-| Target Directory | `/root/test` |
-| Obscat Daemon PID | 3340 |
-| Exit Status | Success (0) |
+| :--- | :--- |
+| **Test Date** | December 13, 2026 |
+| **Environment** | Cloud Sandbox VM (1 vCPU) |
+| **OS / Kernel** | Linux `6.8.0-155-generic` |
+| **CPU Model** | Intel Xeon E312xx (Sandy Bridge, IBRS) |
+| **Total Host RAM** | 1.9 GiB (1.0 GiB Available Post-Deploy) |
+| **Target Path** | `/root/deploy-test` |
+| **Daemon PID(s)** | `4638`, `5362` (`obscatd`) |
+| **Exit Status** | Success (`0`) |
 
-#### Deployment Performance
+#### Execution Time & Throughput
 
 | Metric | Result |
-|---|---:|
-| Containers Deployed | 11 Containers |
-| Deployment Time (Wall Clock) | **1.101 seconds** |
-| CLI Peak RAM Usage | 6.00 MB |
-| Command Execution Status | Success |
+| :--- | :--- |
+| **Containers Deployed** | **364 Containers** (clean start) |
+| **Total Wall-Clock Time** | **53.188 seconds** |
+| **Average Time / Container** | **146.12 ms** |
+| **Deployment Throughput** | **6.84 containers/s** |
+| **CLI Peak RAM (`obscat`)** | **6.38 MB** |
 
-#### Daemon Resource Consumption
+#### Daemon Resource Footprint (`obscatd`)
 
-| Condition | CPU Usage | RAM Usage |
-|---|---:|---:|
-| Before Deployment (Idle) | 0.0% | 5.68 MB |
-| During Deployment (Peak) | 0.00% | 5.79 MB |
-| After Deployment (Running) | 0.0% | 5.79 MB |
+| Lifecycle Phase | CPU Usage | RAM Usage |
+| :--- | :--- | :--- |
+| **Pre-Deploy (Idle)** | 0.00% | 25.82 MB |
+| **Average Load (Deploying)** | 5.32% | — |
+| **Peak Load (Deploying)** | 10.80% | 26.67 MB |
+| **Post-Deploy (Running)** | 0.00% | 26.67 MB |
 
-#### Memory Overhead
+#### Memory Overhead Summary
 
 | Metric | Result |
-|---|---:|
-| Idle RAM | 5.68 MB |
-| Running RAM | 5.79 MB |
-| RAM Increase | **+0.11 MB** |
+| :--- | :--- |
+| **Net Daemon RAM Increase** | **+0.85 MB** (25.82 MB → 26.67 MB) |
+| **Daemon Overhead / Container** | **2.39 KB** |
+| **Host RAM Delta (All Layers)** | **+349.35 MB** (544.63 MB → 893.98 MB) |
+| **Full Footprint / Container** | **0.96 MB** (includes kernel, OverlayFS, netns & workload) |
 
-> Daemon resource measurements were collected at 100 ms sampling intervals.
+#### Raw Benchmark Log
 
--- full source at file: Benchmark-tes-v0.1.3.txt
+```text
+====================================================================
+                  OBSCAT CONTAINER ENGINE BENCHMARK
+====================================================================
+Timestamp        : 2026-12-13 15:27:53 UTC
+Target Path      : /root/deploy-test
+Deploy Status    : SUCCESS (Exit Code: 0)
+--------------------------------------------------------------------
+SYSTEM SPECIFICATIONS
+--------------------------------------------------------------------
+OS / Kernel      : Linux 6.8.0-155-generic
+CPU Model        : Intel Xeon E312xx (Sandy Bridge, IBRS upda (1 vCPU)
+Host Memory      : 1.9Gi Total (1.0Gi Available Now)
+Daemon PID(s)    : 4638 5362 (obscatd)
+Container Count  : 364 newly deployed (364 total active)
+====================================================================
 
-## Benchmark Methodology
+1. EXECUTION TIME & THROUGHPUT METRICS
++------------------------------------------+-----------------------+
 
-The benchmark focuses on the resource overhead of the Obscat daemon rather than the resource consumption of individual container workloads.
+| Metric                                   | Value                 |
++------------------------------------------+-----------------------+
 
-The following metrics are monitored:
+| Total Wall-Clock Deploy Time             | 53.188 s              |
+| Average Time per Container               | 146.12 ms             |
+| Deployment Throughput                    | 6.84 containers/s     |
+| CLI Peak Memory Usage (obscat)           | 6.38 MB               |
++------------------------------------------+-----------------------+
 
-- **Daemon CPU Usage:** CPU utilization during idle, deployment, and running phases.
-- **Daemon RAM Usage:** Memory consumption before, during, and after deployment.
-- **CLI Memory Usage:** Peak memory consumption of the Obscat CLI process.
-- **Deployment Time:** Total wall-clock time required to complete the deployment command.
-- **Container Count:** Number of successfully detected containers after deployment.
+2. DAEMON RESOURCE FOOTPRINT (obscatd - All Processes)
++------------------------------------------+-----------+-----------+
 
-## Benchmark tools
-- **benchmark.sh** Using a linux tools to read and monitoring benchmark for deployment command ```obscat deploy deploy-file```,
-- **stres.sh & stres-net.sh** Using ``apache2-utils`` and ``wrx`` to send over 2k request and 10+ concurent to testing container nettwork stress, but network test is curently not testing now.
-- **benchmark-self in yout host** if you interesting to compare a benchmark, you can download, edit, or whatever you do to a looking obscat benchmark.
+| Lifecycle Phase                          | CPU (%)   | RAM (MB)  |
++------------------------------------------+-----------+-----------+
 
-## Reproducibility
+| Pre-Deploy (Idle)                        | 0.00%     | 25.82     |
+| Average Load (During Deploy)             | 5.32%     | -         |
+| Peak Load (During Deploy)                | 10.80%    | 26.67     |
+| Post-Deploy (Steady Running)             | 0.00%     | 26.67     |
++------------------------------------------+-----------+-----------+
 
-Benchmark source code and test procedures should be publicly available so that anyone can inspect the measurement methodology and reproduce the results.
+| Net Daemon RAM Overhead (Idle->Running)  |           | +0.85 MB  |
+| Daemon Overhead per Container            |           | 2.39 KB   |
++------------------------------------------+-----------+-----------+
 
-For meaningful comparisons, use the same host environment, kernel, measurement intervals, and deployment conditions.
+3. SYSTEM-WIDE MEMORY IMPACT (Kernel + Workloads + Daemon)
++------------------------------------------+-----------------------+
 
-## Releases
+| Metric                                   | Value                 |
++------------------------------------------+-----------------------+
 
-| Version | Containers | Deployment Time | Daemon RAM (Peak) |
-|---|---:|---:|---:|
-| v0.1.3 | 11 | 1.101 s | 6 MB |
+| Host Used RAM (Pre-Deploy)               | 544.63 MB             |
+| Host Used RAM (Post-Deploy)              | 893.98 MB             |
+| Total Host RAM Delta (All Layers)        | +349.35 MB            |
+| Total Footprint per Container (Full)     | 0.96 MB               |
++------------------------------------------+-----------------------+
+
+====================================================================
+Note: CPU sampled via /proc/[pid]/stat deltas (100ms intervals).
+      System-wide impact includes container processes, OverlayFS,
+      network namespaces, and cgroups.
+====================================================================
+```
 
 ---
 
-**Obscat Container Engine**
+## Methodology & Tools
 
-*Lightweight container orchestration with minimal daemon overhead.*
+* **Sampling:** Daemon CPU ticks are calculated from `/proc/[pid]/stat` deltas and RSS across all `obscatd` processes at 100 ms intervals.
+* **System-Wide Impact:** Host RAM delta (`free -k`) captures the combined cost of container processes, OverlayFS mounts, network namespaces, `veth` pairs, and cgroups.
+* **Scripts:** Reproduce this test locally using `setup-test.sh` and `benchmark.sh` in the [benchmark directory](https://github.com).
+
+## Release History
+
+| Release | Containers | Deploy Time | Peak Daemon RAM | Overhead / Container |
+| :--- | :--- | :--- | :--- | :--- |
+| **Latest** | 364 | 53.188 s | 26.67 MB | 2.39 KB |
+| **v0.1.3** | 11 | 1.101 s | 5.79 MB | ~10.2 KB |
+
+---
+
+**Obscat Container Engine** — *Lightweight container orchestration with minimal daemon overhead.*
