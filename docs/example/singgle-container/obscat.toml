@@ -1,0 +1,21 @@
+[package]
+name = "hello-web"
+version = "0.1.0"
+
+[container]
+image = "busybox:latest"
+source = "."
+destination = "/www"
+command = ["/bin/httpd", "-f", "-p", "80", "-h", "/www"]
+workdir = "/www"
+ports = "8080:80"
+network_mode = "bridge"
+
+[container.env]
+APP_ENV = "production"
+APP_NAME = "hello-web"
+
+[container.resources]
+mem = "256M"
+cpu = 0.5
+pids = 64
