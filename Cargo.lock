@@ -1531,7 +1531,7 @@ dependencies = [
 
 [[package]]
 name = "obscat"
-version = "0.4.0"
+version = "0.4.5"
 dependencies = [
  "clap",
  "crossterm",
@@ -1552,7 +1552,7 @@ dependencies = [
 
 [[package]]
 name = "obscatd"
-version = "0.4.0"
+version = "0.4.5"
 dependencies = [
  "clap",
  "flate2",

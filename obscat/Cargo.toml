@@ -1,6 +1,6 @@
 [package]
 name = "obscat"
-version = "0.4.0"
+version = "0.4.5"
 edition = "2024"
 
 [dependencies]
@@ -21,4 +21,3 @@ crossterm = "0.29.0"
 
 [build-dependencies]
 tonic-prost-build = "0.14.6"
-
