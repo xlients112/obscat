@@ -115,13 +115,15 @@ fn handle_list(_args: List, root_path: PathBuf) -> Result<(), Box<dyn Error + Se
     Ok(())
 }
 
-fn handle_exec(args: Exec, root_path: PathBuf) -> Result<(), Box<dyn Error + Send + Sync>> {
+pub fn handle_exec(args: Exec, root_path: PathBuf) -> Result<(), Box<dyn Error + Send + Sync>> {
     ContainerBuilder::new(args.container_id.clone(), SyscallType::default())
         .with_executor(DefaultExecutor {})
         .with_root_path(root_path)?
         .with_console_socket(args.console_socket.as_ref())
         .with_pid_file(args.pid_file.as_ref())?
         .as_tenant()
+        .with_tty(args.tty)
+        .with_detach(args.detach)
         .with_cwd(args.cwd.as_ref())
         .with_env(args.env.into_iter().collect())
         .with_process(args.process.as_ref())
