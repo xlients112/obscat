@@ -5,9 +5,17 @@ set -eu
 # KONFIGURASI REPO & VERSI
 # ==========================================
 OBSCAT_REPO="xlients112/obscat"
-OBSCAT_VERSION="${OBSCAT_VERSION:-latest}"
 INSTALL_DIR="/usr/local/bin"
 REPO_HOST="github.com"
+
+# Deteksi otomatis tag versi terbaru jika OBSCAT_VERSION tidak diisi manual
+if [ -z "${OBSCAT_VERSION:-}" ]; then
+    OBSCAT_VERSION="$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://${REPO_HOST}/${OBSCAT_REPO}/releases/latest" | sed 's#.*/##')"
+    if [ -z "$OBSCAT_VERSION" ] || [ "$OBSCAT_VERSION" = "latest" ]; then
+        echo "Error: Failed to detect latest version from GitHub Releases." >&2
+        exit 1
+    fi
+fi
 
 echo "Obscat container engine binary installer"
 echo "VERSION: ${OBSCAT_VERSION}"
@@ -72,7 +80,6 @@ else
     echo "All required dependencies are already installed."
 fi
 
-
 # ==========================================
 # 3. DETEKSI ARSITEKTUR & LIBC (GNU / MUSL)
 # ==========================================
@@ -107,23 +114,24 @@ cleanup() {
     rm -rf "$TMP_DIR"
 }
 trap cleanup EXIT INT TERM
+
 # ==========================================
 # 5. DOWNLOAD & EKSTRAK OBSCAT
 # ==========================================
 OBSCAT_TAR="obscat-${ARCH}-linux-${LIBC}.tar.gz"
-
-if [ "$OBSCAT_VERSION" = "latest" ]; then
-    OBSCAT_URL="https://${REPO_HOST}/${OBSCAT_REPO}/releases/latest/download/${OBSCAT_TAR}"
-else
-    OBSCAT_URL="https://${REPO_HOST}/${OBSCAT_REPO}/releases/download/${OBSCAT_VERSION}/${OBSCAT_TAR}"
-fi
+OBSCAT_URL="https://${REPO_HOST}/${OBSCAT_REPO}/releases/download/${OBSCAT_VERSION}/${OBSCAT_TAR}"
 
 echo "Downloading obscat ${OBSCAT_URL}..."
 curl -fL --progress-bar "$OBSCAT_URL" -o "${TMP_DIR}/${OBSCAT_TAR}"
+
+echo "Unzip obscat to ${INSTALL_DIR}..."
+tar -xzf "${TMP_DIR}/${OBSCAT_TAR}" -C "$TMP_DIR"
+$SUDO install -m 755 "${TMP_DIR}/obscat" "${INSTALL_DIR}/obscat"
+$SUDO install -m 755 "${TMP_DIR}/obscatd" "${INSTALL_DIR}/obscatd"
 
 # ==========================================
 # 6. VERIFIKASI INSTALASI
 # ==========================================
 echo ""
-echo "Installation complete! (${ARCH}-linux-${LIBC})"
-echo "TIPS: try obscat daemon-start"
+echo "Installation complete! (${ARCH}-linux-${LIBC} - ${OBSCAT_VERSION})"
+echo "TIPS: try sudo obscat daemon-start"
