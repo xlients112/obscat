@@ -520,7 +520,7 @@ pub fn container_exec(
         console_socket: Some(PathBuf::from(console_socket_path)),
         pid_file: None,
         cwd: None,
-        env: vec![],
+        env: vec![("TERM".to_string(), "xterm-256color".to_string())],
         process: None,
         no_new_privs: false,
         tty: true,
