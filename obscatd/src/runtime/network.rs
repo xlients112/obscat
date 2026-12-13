@@ -1,4 +1,8 @@
-use std::hash::{DefaultHasher, Hash, Hasher};
+use std::{
+    collections::{HashMap, HashSet},
+    hash::{DefaultHasher, Hash, Hasher},
+    sync::{Mutex, OnceLock},
+};
 
 use crate::{internal_proto::NetworkConfig, runtime::db::get_ip_and_port_by_id};
 use tokio::process::Command;
@@ -10,17 +14,66 @@ fn short_veth_id(container_id: &str) -> String {
     format!("{:06x}", hasher.finish() & 0xFFFFFF)
 }
 
+#[derive(Default)]
+struct IpamState {
+    // Menyimpan mapping container_id -> ip_address agar konsisten di semua tahap
+    assigned: HashMap<String, String>,
+    // Menyimpan semua IP yang sedang aktif agar tidak pernah dobel
+    used_ips: HashSet<String>,
+}
+
+fn ipam() -> &'static Mutex<IpamState> {
+    static IPAM: OnceLock<Mutex<IpamState>> = OnceLock::new();
+    IPAM.get_or_init(|| Mutex::new(IpamState::default()))
+}
+
 pub fn allocated_ip(container_id: &str, request_ip: &str) -> String {
-    if !request_ip.trim().is_empty() {
-        return request_ip.trim().to_string();
+    let mut state = ipam().lock().unwrap_or_else(|e| e.into_inner());
+
+    // 1. Jika container_id ini sudah pernah dapat IP di siklus deploy ini, kembalikan IP yang sama
+    if let Some(existing_ip) = state.assigned.get(container_id) {
+        return existing_ip.clone();
     }
+
+    // 2. Jika user meminta IP statis tertentu
+    let req = request_ip.trim();
+    if !req.is_empty() {
+        state.used_ips.insert(req.to_string());
+        state
+            .assigned
+            .insert(container_id.to_string(), req.to_string());
+        return req.to_string();
+    }
+
+    // 3. Alokasi otomatis dari subnet /16 dengan pengecekan anti-bentrok
     let mut hasher = DefaultHasher::new();
     container_id.hash(&mut hasher);
-    let hash = hasher.finish();
+    let mut hash = hasher.finish();
 
-    let octet3 = ((hash >> 8) % 255) as u8;
-    let octet4 = ((hash & 0xFF) % 253 + 2) as u8;
-    format!("172.19.{}.{}", octet3, octet4)
+    loop {
+        let octet3 = ((hash >> 8) % 255) as u8;
+        let octet4 = ((hash & 0xFF) % 253 + 2) as u8;
+        let candidate = format!("172.19.{}.{}", octet3, octet4);
+
+        if !state.used_ips.contains(&candidate) {
+            state.used_ips.insert(candidate.clone());
+            state
+                .assigned
+                .insert(container_id.to_string(), candidate.clone());
+            return candidate;
+        }
+
+        // Jika IP sudah dipakai container lain, geser hash dan cari slot kosong berikutnya
+        hash = hash.wrapping_add(1);
+    }
+}
+
+// Panggil fungsi ini saat container dihapus (undeploy / rollback)
+pub fn release_ip(container_id: &str) {
+    let mut state = ipam().lock().unwrap_or_else(|e| e.into_inner());
+    if let Some(ip) = state.assigned.remove(container_id) {
+        state.used_ips.remove(&ip);
+    }
 }
 
 pub async fn init_global_bridge() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
@@ -394,6 +447,8 @@ pub async fn clean_network(
             println!("network namespace {} has been deleted.", container_id);
         }
     }
+
+    release_ip(container_id);
     Ok(())
 }
 
