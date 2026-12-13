@@ -54,6 +54,7 @@ Start and verify the daemon:
 ```bash
 sudo obscat daemon-start
 sudo obscat daemon-check
+sudo obscat version
 ```
 
 ---
