@@ -28,23 +28,23 @@ pub async fn init_deployment(deploy_name: &str) -> Result<(), Box<dyn std::error
 
     let manifest_content = format!(
         r#"[package]
-        name = "{}"
-        version = "0.1.0"
+name = "{}"
+version = "0.1.0"
 
-        [service.web]
-        image = "arm64v8/busybox:latest"
-        destination = "/www"
-        command = ["/bin/httpd", "-f", "-p", "80", "-h", "/www"]
-        workdir = "/www"
-        ports = "8080:80"
+[service.web]
+image = "arm64v8/busybox:latest"
+destination = "/www"
+command = ["/bin/httpd", "-f", "-p", "80", "-h", "/www"]
+workdir = "/www"
+ports = "8080:80"
 
-        [service.web.env]
-        APP_ENV = "production"
+[service.web.env]
+APP_ENV = "production"
 
-        [service.web.resources]
-        mem = "512M"
-        cpu = 1.0
-        pids = 200
+[service.web.resources]
+mem = "512M"
+cpu = 1.0
+pids = 200
 "#,
         clean_name
     );
@@ -77,27 +77,27 @@ pub async fn init_manifest() -> Result<(), Box<dyn std::error::Error>> {
         return Err("Manifest file is already exists.".into());
     }
     let manifest_content = r#"[package]
-    name = "web-api"
-    version = "0.1.0"
+name = "web-api"
+version = "0.1.0"
 
-    [container]
-    image = "alpine:latest"
-    source = "."
-    destination = "/app"
-    command = ["/bin/sh", "-c", "httpd -f -p 80 -h /app"]
-    workdir = "/app"
-    ports = "8080:80"
-    network_mode = "bridge"
-    ip_address = "172.19.0.25"
+[container]
+image = "alpine:latest"
+source = "."
+destination = "/app"
+command = ["/bin/sh", "-c", "httpd -f -p 80 -h /app"]
+workdir = "/app"
+ports = "8080:80"
+network_mode = "bridge"
+ip_address = "172.19.0.25"
 
-    [container.env]
-    APP_ENV = "production"
-    PORT = "80"
+[container.env]
+APP_ENV = "production"
+PORT = "80"
 
-    [container.resources]
-    mem = "256M"
-    cpu = 0.5
-    pids = 128
+[container.resources]
+mem = "256M"
+cpu = 0.5
+pids = 128
 "#;
 
     fs::write(manifest_path, manifest_content)?;
