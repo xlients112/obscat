@@ -2,97 +2,97 @@
   <img src="obscat.png" alt="Obscat Logo" width="200">
   
   <h1>Obscat</h1>
-  <p><strong>Fast, lightweight, zero-build container engine manager built with Rust.</strong></p>
+  <p><strong>Fast, lightweight, zero-build OCI container engine manager built with Rust.</strong></p>
 
-<p align="center">
-  <img src="https://img.shields.io/badge/Rust-000000?logo=rust&logoColor=white" alt="Rust" />
-  <img src="https://img.shields.io/badge/License-GNU_General_Public_License_v3.0-5A0E3B" alt="License" />
-</p>
+  <p align="center">
+    <img src="https://img.shields.io/badge/Rust-000000?logo=rust&logoColor=white" alt="Rust" />
+    <img src="https://img.shields.io/badge/License-GNU_General_Public_License_v3.0-5A0E3B" alt="License" />
+  </p>
 </div>
 
-## Description
+---
 
-**Obscat container engine manager** fast, lightweight, zero build, and high-performance to create container and deployment can make 10+ container in one command on your system.
+## Why Obscat?
 
-Built with rust and integrated libcontainer backend, Deployment mode with zero-build with the OverlayFS system.
+Traditional container workflows force you to write Dockerfiles, build intermediate image layers, and run heavy background daemons just to deploy local or multi-service applications.
+
+**Obscat** eliminates the build step entirely:
+* **Zero-Build Deployment:** Mount application directories directly onto shared base images via Linux **OverlayFS**—deploy 10+ isolated containers in ~1.1 seconds without building images.
+* **Ultra-Low Footprint:** Written in Rust with an embedded **`libcontainer`** backend, `obscatd` consumes under **6 MB of RAM** at runtime.
+* **Portable Static Binaries:** Supports both `glibc` (`gnu`) and static `musl` targets across `x86_64` and `aarch64`—running smoothly from cloud servers to minimal Alpine and embedded root filesystems.
+* **Built-in Isolation & Networking:** Includes automatic Linux bridge networking (`xsvd0`), port forwarding, `cgroups` resource limits (`mem`, `cpu`, `pids`), and interactive TTY access (`obscat sneak`).
 
 ---
 
 ## Key Features
 
-* **OCI Standard Compliant** – Full compatibility with Open Container Initiative (OCI) images and runtimes.
-* **Image manager** – Manage your own base images for use in multiple containers with docker-hub repository.
-* **Resource Efficient** – Minimal CPU and memory footprint compared to traditional container daemons.
-* **Zero build with deployment mode** –  Register your deployment folder to make more than 1 instance container in one command without build anything.
+* **OCI Standard Compliant** — Full compatibility with Open Container Initiative (OCI) base images and runtime specifications.
+* **Built-in Image Manager** — Pull and manage reusable base images directly from Docker Hub or snapshot running containers into new base images.
+* **Single & Multi-Service Manifests** — Declarative `obscat.toml` configuration supporting both standalone containers and multi-service deployments.
+* **Interactive TTY (`sneak`)** — Attach a full pseudo-terminal shell directly into any running container over local gRPC streaming.
 
 ---
 
 ## Getting Started
 
-### Prerequisites
-* we supported linux only with Architecture for now
-* aarch64-gnu, x86_64-gnu
+### Supported Platforms
+
+Obscat supports **Linux** across the following targets:
+* `x86_64-linux-gnu` & `x86_64-linux-musl`
+* `aarch64-linux-gnu` & `aarch64-linux-musl`
 
 ### Installation
 
-You can install `Obscat container engine` instantly using our automated setup script. Run the following command in your terminal:
+Install both **`obscat`** (CLI) and **`obscatd`** (daemon) automatically using the setup script (automatically detects architecture, `gnu`/`musl`, and installs required networking utilities):
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/xlients112/obscat/main/install.sh | sh
 ```
 
----
+Start and verify the daemon:
 
-***BINARY***
-* obscat
-* obscatd
+```bash
+sudo obscat daemon-start
+sudo obscat daemon-check
+```
 
 ---
 
 ## Documentation
 
-Full documentation, CLI references, manifest specifications, and ready-to-use TOML examples are available in the **[`docs/`](./docs/README.md)** directory:
+Full guides, CLI references, manifest specifications, and ready-to-use TOML examples are organized in the **[`docs/`](./docs/README.md)** directory:
 
-* **[Full Use Guide](./docs/README.md)**
+* **[Documentation Index](./docs/README.md)**
+* **[Installation & Setup](./docs/installation.md)**
+* **[Quickstart Guide](./docs/quickstart.md)**
+* **[CLI Reference](./docs/cli-reference.md)**
+* **[Manifest Specification (`obscat.toml`)](./docs/manifest-guide.md)**
+* **[Architecture & Internals](./docs/architecture.md)**
+* **[Ready-to-Use Examples](./docs/examples/)**
 
 ---
 
-### Benchmark
-#### Deployment Performance
+## Benchmark Summary
+
+Measured on a 2.0 GHz VPS (`6.8.0` kernel) deploying 11 containers simultaneously:
 
 | Metric | Result |
-|---|---:|
-| Containers Deployed | 11 Containers |
-| Deployment Time (Wall Clock) | **1.101 seconds** |
-| CLI Peak RAM Usage | 6.00 MB |
-| Command Execution Status | Success |
+| :--- | ---: |
+| **Deployment Time (11 Containers)** | **1.101 seconds** |
+| **Daemon Idle RAM** | **5.68 MB** |
+| **Daemon Running RAM (Peak)** | **5.79 MB** (+0.11 MB overhead) |
+| **CLI Peak RAM Usage** | **6.00 MB** |
 
-#### Daemon Resource Consumption
-
-| Condition | CPU Usage | RAM Usage |
-|---|---:|---:|
-| Before Deployment (Idle) | 0.0% | 5.68 MB |
-| During Deployment (Peak) | 0.00% | 5.79 MB |
-| After Deployment (Running) | 0.0% | 5.79 MB |
-
-#### Memory Overhead
-
-| Metric | Result |
-|---|---:|
-| Idle RAM | 5.68 MB |
-| Running RAM | 5.79 MB |
-| RAM Increase | **+0.11 MB** |
-
-**See full benchmark:** [Benchmark](https://github.com/xlients112/obscat/tree/main/benchmark)
+See full methodology and test scripts in **[`benchmark/`](./benchmark)**.
 
 ---
 
 ## Contributing
 
-Contributions are welcome! Whether it is reporting a bug, proposing new features, or submitting a pull request, your help makes `obscat` better.
+Contributions are welcome! Whether reporting bugs, proposing features, or submitting pull requests, feel free to open an issue or PR.
 
 ---
 
 ## License
 
-Distributed under the **GNU General-Public-License V3.0 LICENSE**. See `LICENSE` for more information.
+Distributed under the **GNU General Public License v3.0**. See [`LICENSE`](./LICENSE) for more information.
