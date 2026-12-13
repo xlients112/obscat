@@ -353,7 +353,6 @@ impl ContainerService for ObscatService {
             }
         });
 
-
         Ok(Response::new(ReceiverStream::new(rx)))
     }
 
@@ -407,7 +406,11 @@ fn main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
 }
 
 async fn tokio_main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-
+    // init global system
+    if let Err(e) = init::init_system().await {
+        eprintln!("Failed to init global system\nError: {}", e);
+        return Err(e);
+    }
 
     // init runtime mounts
     if let Err(e) = init::ensure_runtime_mounts().await {
@@ -423,12 +426,6 @@ async fn tokio_main() -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
     // init network
     if let Err(e) = network::init_global_bridge().await {
         eprintln!("Failed to init network global\nError: {}", e);
-        return Err(e);
-    }
-
-    // init global system
-    if let Err(e) = init::init_system().await {
-        eprintln!("Failed to init global system\nError: {}", e);
         return Err(e);
     }
 
